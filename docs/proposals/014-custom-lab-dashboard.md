@@ -174,10 +174,13 @@ colours by `level`.
 
 **TLS to PVE/PBS: verify, don't disable.** The nodes use self-signed
 certificates, and proposal 008's as-built notes record that every PVE/PBS
-client needed the certificate pinned. Mount each node's
-`/etc/pve/pve-root-ca.pem`, and PBS's `proxy.pem`, into the container read-only and
-use them as the trust anchors. They are public certificates, so they are safe
-to keep in the stack folder (not in git, because they're host-specific).
+client needed the certificate pinned. **PVE**: mount each node's
+`/etc/pve/pve-root-ca.pem` read-only and verify normally. The node
+certificates list the LAN IP, so hostname checking works (pre-flight).
+**PBS**: its certificate has no IP in the SAN, so **pin its SHA-256
+fingerprint** (`PBS_CERT_SHA256` in `.env`) and accept exactly that
+certificate. The CA files are public, so they're safe in the stack folder
+(not in git, because they're host-specific).
 
 ## 5. The page
 
@@ -297,6 +300,40 @@ upgrades can't change.
    re-add the service from git.
 6. **As-built mirroring**: compose, `.env.example` and README into
    `configs/ciri/homepage/`, and the as-built deviations recorded here.
+
+### Pre-flight findings (2026-11-17)
+
+These responses were recorded from the live apps with GETs only, run on ciri
+with the stack's `.env` sourced on the remote side. They're kept raw in the
+agent's scratch folder, **not in git**: several contain real names, IDs or
+addresses, and get sanitised when they become fixtures in phase 2.
+
+| Source | Result | What it changes in the design |
+|---|---|---|
+| PVE `nodes/<n>/status` ×2 | ✅ `cpu` (0–1 fraction), `memory.{used,total}`, `rootfs.{used,total}`, `uptime` (s) | — |
+| PVE `cluster/resources` ×2 | ✅ per-type entries (`qemu`, `lxc`, …) | guest counts = count by `type` + `status` |
+| PVE TLS | ✅ both nodes' `pve-ssl.pem` verify against `/etc/pve/pve-root-ca.pem`, and the SAN **includes the node's LAN IP** | Full verification by IP works. **Re-copy the CA after any node rebuild** (yennefer's changed on 2026-11-16) |
+| PBS `status/datastore-usage`, `nodes/localhost/tasks` | ✅ `used/total/avail`; tasks have `worker_type`, `status`, `endtime`. `backup` tasks appear in the 24 h window | "last backup" = newest `worker_type == backup` |
+| PBS TLS | ⚠️ self-signed, CN `pbs.kaermorhen.home.arpa`, **no IP in the SAN** | Verifying by IP would fail the hostname check, so **pin the certificate's SHA-256 fingerprint** (008 needed the same for Pulse). §4 changed |
+| Kuma `status-page/lab` + `heartbeat/lab` | ✅ one group, 45 monitors; heartbeat list per monitor `{status,time,msg,ping}` | heartbeat response is **~290 KB**: poll it every 2 min, not 60 s |
+| Radarr/Sonarr `wanted/missing?pageSize=1` | ✅ `totalRecords` | page size 1 keeps it tiny |
+| Radarr/Sonarr `queue/status` | ✅ `totalCount`, `unknownCount`, `warnings` | — |
+| Prowlarr `indexerstats` | ✅ `indexers[].numberOfGrabs` | grabs = sum |
+| Bazarr `episodes|movies/wanted?length=1` | ✅ `total` | — |
+| Seerr `request/count` | ✅ `pending`, `processing`, … | — |
+| Jellyfin `Items/Counts` | ✅ `MovieCount`, `SeriesCount` with the `MediaBrowser Token=` header | — |
+| Immich `server/statistics` | ✅ `photos`, `videos`, `usage` (bytes) | response includes user name + id, so sanitise it |
+| Paperless `statistics/` | ✅ `documents_total` (`documents_inbox` is `null` here: no inbox tag set) | show total only |
+| Komga `series?size=1` | ✅ `totalElements`, basic auth | — |
+| Kavita `Stats/server/stats` | ✅ **works with the `x-api-key` header directly**, so no login needed (Homepage logs in first) | `seriesCount`, `totalFiles` |
+| Docker `containers/json?all=1` | ✅ 41 containers; health appears in `Status` text (`(healthy)`), state in `State` | Get health from `Status`, not a separate call per container |
+| ciri `/proc` | ✅ `/proc/stat`, `MemAvailable`, `/proc/uptime` readable | CPU % needs two samples: keep the previous `/proc/stat` between cycles |
+| `results/*.json` (OliveTin) | ✅ unchanged shapes; times are UTC `Z` | page converts to IST |
+| static-web-server 2.44.1 | ✅ `SERVER_BASIC_AUTH="user:<bcrypt>"`, built into the default image | **`$` in a bcrypt hash**: single-quote the value in `.env`, or Compose expands `$2y…` as variables |
+| Pi-hole v6 `stats/summary` | ✅ (run by the human: login POST → GET → DELETE session) `queries.{total,blocked,percent_blocked}`, `gravity.domains_being_blocked` | the collector logs out with `DELETE /api/auth` only on shutdown; it reuses the `sid` until a 401, so it doesn't open a session every minute |
+| qBittorrent `transfer/info` | ✅ (run by the human: login → GET → logout) `dl_info_speed`, `up_info_speed` (B/s), `connection_status` | **Cookie is `QBT_SID_8080`, not `SID`** (qBit 5 names it per port). The first attempt matched `SID=` and failed with a 403. Keep the whole cookie the server sets, whatever its name; `Referer` must match the URL (CSRF guard) |
+
+So the only logins are Pi-hole's and qBit's (§0). Kavita's is gone.
 
 ## 10. Alternatives considered
 
