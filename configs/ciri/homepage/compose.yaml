@@ -61,6 +61,11 @@ services:
       HOMEPAGE_VAR_IMMICH_KEY: ${IMMICH_API_KEY:?set in .env}
       HOMEPAGE_VAR_PAPERLESS_TOKEN: ${PAPERLESS_API_TOKEN:?set in .env}
       HOMEPAGE_VAR_PIHOLE_PASSWORD: ${PIHOLE_APP_PASSWORD:?set in .env}
+      # Reading tiles (proposal 011) — the vars were added to .env but never
+      # mapped here, so both widgets got literal {{...}} credentials until 2026-11-17
+      HOMEPAGE_VAR_KOMGA_USER: ${KOMGA_USER:?set in .env}
+      HOMEPAGE_VAR_KOMGA_PASSWORD: ${KOMGA_PASSWORD:?set in .env}
+      HOMEPAGE_VAR_KAVITA_API_KEY: ${KAVITA_API_KEY:?set in .env}
     volumes:
       - ./homepage:/app/config
       # local disks for the `resources` tile — read-only, always present.

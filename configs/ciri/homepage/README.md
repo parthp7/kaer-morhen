@@ -31,10 +31,11 @@ at later: see "Follow-ups" in
 - `homepage/` — `settings.yaml`, `docker.yaml`, `widgets.yaml`, `services.yaml`,
   `bookmarks.yaml`. Secrets enter via `{{HOMEPAGE_VAR_*}}` from `.env`; addresses
   via `{{HOMEPAGE_VAR_LAN_PREFIX}}`, so these files carry no real values.
-  Homepage also writes four empty stubs of its own on first run
-  (`custom.css`, `custom.js`, `kubernetes.yaml`, `proxmox.yaml` — the last one
+  Homepage also writes empty stubs of its own on first run
+  (`custom.js`, `kubernetes.yaml`, `proxmox.yaml` — the last one
   is a commented sample, *not* where our Proxmox tokens live); they are
   deliberately untracked
+- `homepage/custom.css` — the theme (tracked since 2026-11-17, see below)
 - the two PVE tiles need **two different tokens**
   (`PVE_HOMEPAGE_TOKEN`, `PVE_HOMEPAGE_TOKEN_YENNEFER`) because geralt and
   yennefer are standalone nodes, not a cluster
@@ -47,6 +48,39 @@ at later: see "Follow-ups" in
 - `olivetin/ssh/config.example` — host aliases; the live `config`, `id_ed25519*`
   and `known_hosts` are git-ignored and must never be committed
 - host side: the dispatcher and collectors live in [`scripts/ops/`](../../../scripts/ops/)
+
+## Theme & page layout
+
+Two modes on Homepage's own light/dark toggle (the floating pill, bottom-right,
+next to refresh and sign-out). **Graphite** is dark and the default.
+**Daylight** is a warm light theme with no pure white anywhere. Each browser
+remembers its own choice in localStorage. The mockup the theme was chosen
+from is the "Homepage theme options" artifact (2026-11-17).
+
+- `settings.yaml` has **no `theme:` key on purpose**: setting one hides the
+  toggle. `color: slate` stays fixed only to hide the palette picker, because
+  `custom.css` overrides the colours anyway.
+- `custom.css` re-maps Homepage's `--color-50…900` scale per mode
+  (`html.dark` / `html:not(.dark)`) and restyles cards, blocks, status dots and
+  section headers with a few `--k-*` tokens. Selectors were checked against
+  v2.7.0 source. **On a Homepage bump, open the page in both modes**: a renamed
+  class fails silently and falls back to the stock look.
+- `custom.css` is served **without auth** (it styles the login page), so keep
+  addresses and anything sensitive out of it. It loads Space Grotesk and
+  JetBrains Mono from Google Fonts; offline, it falls back to Manrope and the
+  system monospace font.
+- The page has three sections, in `settings.yaml` `layout:` order:
+  **Performance** (PVE nodes, PBS, media share), **Health** (Kuma, updates,
+  Pi-hole, qBit move), then **Services** (nested groups Media / Reading /
+  Apps / Lab tools, drawn as cards with one row per app). ciri's own
+  CPU/RAM/disks stay in the header `resources` widgets.
+- Threshold colours come from `highlight:` blocks in `services.yaml`: node
+  CPU ≥70/85 %, node memory ≥80/90 %, PBS datastore ≥75/90 % or any failed
+  task, Kuma down ≥1. `customapi` tiles (media share, updates, qBit move)
+  can't highlight.
+- Responsive: Homepage drops to one column under 768 px. On phones the
+  header widgets pair up two per row, and the controls pill stays reachable
+  without scrolling to the footer.
 
 ## Layout & ownership (in the VM)
 

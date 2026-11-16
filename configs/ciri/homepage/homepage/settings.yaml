@@ -1,12 +1,29 @@
+# settings.yaml — look + layout. The visual design lives in custom.css
+# (Graphite = dark, Daylight = light); see the README "Theme" section.
 title: kaer morhen
-theme: dark
-color: slate
-headerStyle: boxed
+# NO `theme:` key on purpose — setting one hides Homepage's light/dark toggle.
+# With it unset, Homepage defaults to dark (Graphite) and each browser
+# remembers its own choice (localStorage `theme-mode`).
+color: slate          # fixed so the palette picker stays hidden; custom.css overrides the colours
+headerStyle: boxedWidgets
+cardStyle: hairline
+blockStyle: refined
+useEqualHeights: true
+iconStyle: theme
 target: _self
 statusStyle: dot
 hideVersion: true
+
+# Order here is the order on the page, and custom.css relies on it:
+# 1 Performance, 2 Health, 3 Services. Keep these three first.
 layout:
-  Lab:   { style: row, columns: 4 }
-  ciri:  { style: row, columns: 4 }
-  Media: { style: row, columns: 4 }
-  Apps:  { style: row, columns: 4 }
+  Performance: { style: row, columns: 4 }
+  Health:      { style: row, columns: 5 }
+  Services:
+    style: row
+    columns: 4
+    Media:     { style: column }
+    Reading:   { style: column }
+    Apps:      { style: column }
+    Lab tools: { style: column }
+  Admin:       { style: row, columns: 4 }
