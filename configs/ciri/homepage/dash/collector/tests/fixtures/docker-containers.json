@@ -1,0 +1,289 @@
+[
+  {
+    "Names": [
+      "/homepage"
+    ],
+    "State": "running",
+    "Status": "Up 38 minutes (healthy)"
+  },
+  {
+    "Names": [
+      "/sure"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/sure-worker"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/ollama"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/jellyfin"
+    ],
+    "State": "running",
+    "Status": "Up 10 days (healthy)"
+  },
+  {
+    "Names": [
+      "/qbittorrent"
+    ],
+    "State": "running",
+    "Status": "Up 24 hours"
+  },
+  {
+    "Names": [
+      "/n8n"
+    ],
+    "State": "running",
+    "Status": "Up 10 days (healthy)"
+  },
+  {
+    "Names": [
+      "/paperless"
+    ],
+    "State": "running",
+    "Status": "Up 10 days (healthy)"
+  },
+  {
+    "Names": [
+      "/radarr"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/sonarr"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/immich"
+    ],
+    "State": "running",
+    "Status": "Up 10 days (healthy)"
+  },
+  {
+    "Names": [
+      "/immich-ml"
+    ],
+    "State": "running",
+    "Status": "Up 10 days (healthy)"
+  },
+  {
+    "Names": [
+      "/immich-redis"
+    ],
+    "State": "running",
+    "Status": "Up 10 days (healthy)"
+  },
+  {
+    "Names": [
+      "/memos"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/open-webui"
+    ],
+    "State": "running",
+    "Status": "Up 10 days (healthy)"
+  },
+  {
+    "Names": [
+      "/stirling-pdf"
+    ],
+    "State": "running",
+    "Status": "Up 10 days (healthy)"
+  },
+  {
+    "Names": [
+      "/bazarr"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/prowlarr"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/seerr"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/obsidian-couchdb"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/suwayomi"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/komga"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/olivetin"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/manga-flaresolverr"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/flaresolverr"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/mazanoke"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/nebula-sync"
+    ],
+    "State": "running",
+    "Status": "Up 10 days (healthy)"
+  },
+  {
+    "Names": [
+      "/homepage-results"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/homepage-socket-proxy"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/searxng"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/qbit-port-sync"
+    ],
+    "State": "running",
+    "Status": "Up 24 hours"
+  },
+  {
+    "Names": [
+      "/gluetun"
+    ],
+    "State": "running",
+    "Status": "Up 24 hours (healthy)"
+  },
+  {
+    "Names": [
+      "/vaultwarden"
+    ],
+    "State": "running",
+    "Status": "Up 10 days (healthy)"
+  },
+  {
+    "Names": [
+      "/kavita"
+    ],
+    "State": "running",
+    "Status": "Up 10 days"
+  },
+  {
+    "Names": [
+      "/manga-gluetun"
+    ],
+    "State": "running",
+    "Status": "Up 10 days (healthy)"
+  },
+  {
+    "Names": [
+      "/paperless-db"
+    ],
+    "State": "running",
+    "Status": "Up 10 days (healthy)"
+  },
+  {
+    "Names": [
+      "/paperless-redis"
+    ],
+    "State": "running",
+    "Status": "Up 10 days (healthy)"
+  },
+  {
+    "Names": [
+      "/immich-db"
+    ],
+    "State": "running",
+    "Status": "Up 10 days (healthy)"
+  },
+  {
+    "Names": [
+      "/sure-backup"
+    ],
+    "State": "running",
+    "Status": "Up 10 days (healthy)"
+  },
+  {
+    "Names": [
+      "/sure-db"
+    ],
+    "State": "running",
+    "Status": "Up 10 days (healthy)"
+  },
+  {
+    "Names": [
+      "/sure-redis"
+    ],
+    "State": "running",
+    "Status": "Up 10 days (healthy)"
+  }
+]

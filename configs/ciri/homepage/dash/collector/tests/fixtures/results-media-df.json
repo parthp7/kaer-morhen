@@ -1,0 +1,10 @@
+{
+ "mounted": true,
+ "state": "ok",
+ "fstype": "nfs4",
+ "size": 983350378496,
+ "used": 887552475136,
+ "avail": 95781126144,
+ "pct": 91,
+ "updated": "2026-11-16T19:55:00Z"
+}

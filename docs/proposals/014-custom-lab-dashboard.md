@@ -369,3 +369,24 @@ So the only logins are Pi-hole's and qBit's (§0). Kavita's is gone.
 | Removed at cutover | Homepage ~200 MB + results server | Homepage's own polling while the page is open |
 
 Overall it uses less than today once Homepage is gone.
+
+---
+
+## As-built deviations
+
+1. **Python 3.13+ rejected geralt's PVE root CA** (phase 2, 2026-11-17). The
+   collector's first live `check` failed only geralt:
+   `CA cert does not include key usage extension`. Since 3.13,
+   `ssl.create_default_context()` sets `VERIFY_X509_STRICT`, which requires a
+   keyUsage extension on a CA. geralt's CA (created at install, 2026-07) has
+   none; yennefer's (re-created on 2026-11-15) does, so it passed. The Mac
+   tests missed it because they run on 3.9. **Fix:** CA mode clears only that
+   flag; the chain, the hostname/IP match and `CERT_REQUIRED` stay on. A
+   regression test uses a throwaway CA without keyUsage. If a future Python
+   tightens this further, regenerating geralt's CA (`pvecm updatecerts
+   --force`) is the alternative. It also changes the CA file, so copy it to
+   `dash/certs/` again afterwards.
+2. **Phase 2 status (2026-11-17): deployed and verified.** `dash-collector`
+   runs on ciri, healthy, `11/11 sources ok`. `results/dash/{perf,health}.json`
+   are rewritten atomically and match the source UIs (Kuma 45/45, last backup
+   23:33 OK, media share 91 %, 42 containers).

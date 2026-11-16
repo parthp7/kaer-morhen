@@ -100,6 +100,41 @@ services:
     networks:
       - homepage_net
 
+  # ---- Custom dashboard collector (proposal 014) ---------------------------
+  # Calls every API server-side and writes results/dash/{perf,health}.json.
+  # No ports. Same read-only keys as Homepage above (no new tokens). Reads
+  # OliveTin's results/*.json unchanged. `build:` like olivetin — bump the FROM
+  # in dash/collector/Dockerfile and `docker compose build --pull` on upgrade.
+  dash-collector:
+    build:
+      context: ./dash/collector
+    image: kaermorhen/dash-collector:0.1.0     # local tag of the build; base pinned in the Dockerfile
+    container_name: dash-collector
+    restart: unless-stopped
+    depends_on:
+      - socket-proxy
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      TZ: Asia/Kolkata
+      LAN_PREFIX: ${LAN_PREFIX:?set in .env}
+      PVE_HOMEPAGE_TOKEN: ${PVE_HOMEPAGE_TOKEN:?set in .env}
+      PVE_HOMEPAGE_TOKEN_YENNEFER: ${PVE_HOMEPAGE_TOKEN_YENNEFER:?set in .env}
+      PBS_HOMEPAGE_TOKEN: ${PBS_HOMEPAGE_TOKEN:?set in .env}
+      PBS_CERT_SHA256: ${PBS_CERT_SHA256:?set in .env}
+      PIHOLE_APP_PASSWORD: ${PIHOLE_APP_PASSWORD:?set in .env}
+      DASH_KUMA_PUSH_URL: ${DASH_KUMA_PUSH_URL:-}       # optional until the Kuma push monitor exists (phase 3)
+    volumes:
+      - ./results:/results:ro                # OliveTin's media-df / qbit-move / updates
+      - ./results/dash:/out                  # ours; must exist, owned 1000:1000
+      - ./dash/certs:/certs:ro               # geralt-ca.pem, yennefer-ca.pem (PVE root CAs, public)
+      - /proc:/host/proc:ro                  # ciri's CPU / memory / uptime
+      - /data:/host/data:ro                  # statvfs only, same mounts as Homepage's resources tile
+      - /mnt/torrents:/host/torrents:ro
+    networks:
+      - homepage_net
+
   # ---- Results for the customapi tiles — internal only ---------------------
   results:
     image: docker.io/joseluisq/static-web-server:2.44.1

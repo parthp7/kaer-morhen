@@ -82,6 +82,36 @@ from is the "Homepage theme options" artifact (2026-11-17).
   header widgets pair up two per row, and the controls pill stays reachable
   without scrolling to the footer.
 
+## Custom dashboard collector (proposal 014, phase 2)
+
+`dash/collector/` holds the collector for the custom dashboard that will
+replace Homepage's UI at `dash.kaermorhen.fyi`. Design and pre-flight are in
+[proposal 014](../../../docs/proposals/014-custom-lab-dashboard.md). It runs as
+the `dash-collector` service in this stack.
+
+- **What it does:** it calls every source on the server side (PVE ×2, ciri's
+  own `/proc` and disks, PBS, Kuma, Pi-hole, Docker through the socket proxy,
+  and OliveTin's three `results/*.json`). It writes
+  `results/dash/{perf,health}.json` atomically. A failing source keeps its last
+  good values, with `ok: false` and a one-line `error` beside them.
+- **Keys:** it reuses Homepage's read-only keys; no new tokens. PVE is verified
+  against each node's root CA (`dash/certs/{geralt,yennefer}-ca.pem`, git-ignored:
+  public but host-specific, so **copy them again after a node rebuild**). PBS is pinned by
+  `PBS_CERT_SHA256` because its certificate has no IP in the SAN.
+- **Code:** Python, standard library only. Each app's raw response becomes our
+  own fixed format through one normaliser per source (`dash/sources.py`).
+- **Tests** run on the Mac with no network:
+  `cd dash/collector && python3 -m unittest discover -s tests -v`. Fixtures in
+  `tests/fixtures/` are real responses, trimmed and sanitised (no IPs, IDs or
+  user names). **When an app changes its API:** record the new response as a
+  fixture, make the test fail, fix the normaliser, run the tests again.
+- **Live check** (read-only, part of the weekly pass):
+  `docker compose exec dash-collector python -m dash check`. It prints one line
+  per source and exits 1 if any source fails.
+- **Upgrade:** bump `FROM` in `dash/collector/Dockerfile`, then
+  `docker compose build --pull dash-collector && docker compose up -d dash-collector`,
+  then run the check.
+
 ## Layout & ownership (in the VM)
 
 ```
