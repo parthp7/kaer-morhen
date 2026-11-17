@@ -7,7 +7,7 @@
   live. Details in the stack README.
 - **Date**: 2026-10-26
 - **Scope**: new compose stack `configs/ciri/vaultwarden/`; one route in
-  `configs/yennefer/proxy/Caddyfile`; one A record on pihole-1
+  `configs/geralt/proxy/Caddyfile`; one A record on pihole-1
 - **Decisions taken up front**: Vaultwarden; LAN + Tailscale only (no public
   exposure); single user; nothing to import (2026-10-26).
 

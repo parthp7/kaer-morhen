@@ -359,7 +359,7 @@ docker compose -f /data/stacks/nebula-sync/compose.yaml run --rm sync-now
 
 - `scp` the live `compose.yaml` into `configs/ciri/shrink/` **verbatim**, add
   `.env.example` with placeholders and a README (the `CLAUDE.md` mirror rule).
-- `configs/yennefer/proxy/Caddyfile` — the two new matcher blocks.
+- `configs/geralt/proxy/Caddyfile` — the two new matcher blocks.
 - `scripts/docs/shrink-to-size.sh` + a README, `shellcheck`-clean.
 - [dns.md](../dns.md): two records added, `dns.hosts` count +2.
 - [docker-vm.md](../docker-vm.md): a `shrink` row in the Stacks table.

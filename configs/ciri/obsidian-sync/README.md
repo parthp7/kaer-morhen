@@ -7,7 +7,7 @@ the existing local stack — [configs/ciri/ai](../ai/README.md) — over the LAN
 | Piece | Value |
 |---|---|
 | Live path | `ciri:/data/stacks/obsidian-sync/` (mirror of this directory) |
-| Client URI | `https://obsidian.kaermorhen.fyi` — Caddy on LXC 202 ([proposal 003](../../../docs/proposals/003-reverse-proxy.md)); **every client uses this**, on LAN and over Tailscale |
+| Client URI | `https://obsidian.kaermorhen.fyi` — Caddy on LXC 102 on geralt ([proposal 003](../../../docs/proposals/003-reverse-proxy.md)); **every client uses this**, on LAN and over Tailscale |
 | CouchDB (backend) | `http://<LAN_PREFIX>.150:5984` — **authenticated**, no anonymous access |
 | Fauxton admin UI | `http://<LAN_PREFIX>.150:5984/_utils` |
 | Database | `oxenfurt` (created by the plugin, not by hand) |
@@ -243,8 +243,8 @@ a note created on the phone appeared on the Mac.
 - **CouchDB's log shows the real client, not Caddy.** Requests through the
   proxy log the client's own address (the Mac's or phone's LAN address, or
   `.203` for anything arriving over Tailscale) with Host `obsidian.kaermorhen.fyi` —
-  never `.202`. Filter by the Host field to tell proxied from direct traffic;
-  grepping for `.202` finds nothing and wrongly suggests the proxy is unused.
+  never the proxy's `.102` (`.202` before 2026-11-17). Filter by the Host field to tell proxied from direct traffic;
+  grepping for the proxy address finds nothing and wrongly suggests the proxy is unused.
 
 ## Follow-ups
 

@@ -140,8 +140,8 @@ defeats the guard.
 
 ## Auth
 
-**Suwayomi's own basic auth is on, deliberately.** Caddy is in LXC 202 on
-yennefer, so Suwayomi must publish a port on ciri's LAN address for Caddy to
+**Suwayomi's own basic auth is on, deliberately.** Caddy is in its own LXC (102),
+not on ciri, so Suwayomi must publish a port on ciri's LAN address for Caddy to
 reach it, and that port bypasses anything Caddy adds. Auth at the proxy would
 protect the pretty URL and leave `<LAN_PREFIX>.150:4567` open to the LAN and
 the tailnet. Same reasoning as proposal 008 §4 and the `shrink` stack.
