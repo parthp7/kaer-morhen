@@ -1193,7 +1193,7 @@ day the step ran, not the day it was designed.
 
 # Appendix A — Caddyfile block (→ LXC 202 `/etc/caddy/Caddyfile`)
 
-Already added to the repo mirror at `configs/yennefer/proxy/Caddyfile`
+Already added to the repo mirror at `configs/geralt/proxy/Caddyfile`
 (under "Automation"):
 
 ```caddyfile

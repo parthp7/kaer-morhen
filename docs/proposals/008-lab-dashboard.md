@@ -695,7 +695,7 @@ show a steady stream of 200s as `pulse-monitor@pve!pulse-token`.
   `olivetin/ssh/config` → `config.example`, the argon2id hash in `config.yaml` →
   `<OLIVETIN_PASSWORD_HASH>`. Never copy `olivetin/ssh/id_ed25519*` or
   `known_hosts`.
-- `configs/yennefer/proxy/Caddyfile` — the three new matcher blocks.
+- `configs/geralt/proxy/Caddyfile` — the three new matcher blocks.
 - `scripts/ops/` — the four host scripts + README (they are already in the
   repo before deploy; confirm the deployed copies are identical).
 - [network.md](../network.md): 205 claimed; `dns.hosts` count +3.

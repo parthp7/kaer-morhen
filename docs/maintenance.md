@@ -655,7 +655,7 @@ That the fix was needed at all is the argument for pinning these four.
   - ciri, `/data/backups/`: every `*2026-11-02*` file (seerr, open-webui, stirling,
     memos ×2, immich, paperless, n8n, sure, qbittorrent, jellyfin). The Jellyfin
     tarball is the only way back from 12.x, so it goes last.
-  - LXC 202: `/root/caddy-2.11.4-cloudflare`
+  - ~~LXC 202: `/root/caddy-2.11.4-cloudflare`~~ (removed along with 202; the proxy moved to 102 on 2026-11-17)
   - LXC 204: `/root/beszel-pre-0.21.1.tar.gz`
   - LXC 205: `/root/pulse-pre-6.6.0.tar.gz`
   - ciri, `/etc/nvidia-container-toolkit/nvidia-cdi-refresh.env.dpkg-old`
