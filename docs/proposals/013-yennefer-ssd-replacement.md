@@ -362,8 +362,15 @@ curl -sL https://get.beszel.dev -o /tmp/install-agent.sh && bash /tmp/install-ag
 mkdir -p /etc/systemd/system/beszel-agent.service.d
 cp /root/old/etc/systemd/system/beszel-agent.service.d/override.conf /etc/systemd/system/beszel-agent.service.d/
 systemctl daemon-reload && systemctl restart beszel-agent && systemctl is-active beszel-agent smartd
+
+# Lid close must not suspend (the LAN switch is USB-powered from yennefer).
+# Missed on 2026-11-16 and added back on 2026-11-19.
+mkdir -p /etc/systemd/logind.conf.d
+printf '[Login]\nHandleLidSwitch=ignore\nHandleLidSwitchExternalPower=ignore\nHandleLidSwitchDocked=ignore\n' \
+  > /etc/systemd/logind.conf.d/lid-ignore.conf
+systemctl restart systemd-logind
 ```
-Done when both report `active`. If the Beszel installer prompts, accept the defaults.
+Done when both services report `active`. If the Beszel installer prompts, accept the defaults.
 
 **B6. Restore the six containers**
 
@@ -390,6 +397,7 @@ reboot
 ```bash
 uname -r                                                   # 7.0.14-12-pve
 swapon --show                                              # /dev/dm-? ~8G — swap back ON
+systemd-analyze cat-config systemd/logind.conf | grep '^HandleLid'   # all three =ignore
 ls -l /sys/block/sd*/device | grep -o 'host[0-9]'; cat /sys/class/scsi_host/host*/link_power_management_policy
 pct list                                                   # 200–205 running
 pvesm status                                               # all four active, incl. pbs-vault
