@@ -8,11 +8,12 @@ nothing) · **Host:** ciri (VM 150) · **Stack:** `servarr` (jellyfin untouched)
   (phase 3 steps 2–4).
 - [ ] Confirm in Sonarr that South Park S1/S2 episode files are tracked
   before the first season delete.
-- [ ] Repo mirrors after their branches merge: the Homepage tile →
-  `worktree-UI`'s `services.yaml`; the Caddy block →
-  `worktree-caddy-move`'s `configs/geralt/proxy/Caddyfile`. Also add
-  `maintainerr` to `docs/network.md`'s proxy service count, which
-  `caddy-move` rewrites.
+- [x] Caddy mirror: the `@maintainerr` block was added to
+  `configs/geralt/proxy/Caddyfile` on 2026-11-28, after `caddy-move` merged.
+  The masked live file diffs clean against it. `docs/network.md` no longer
+  carries a service count, so nothing to update there.
+- [ ] Homepage tile → `worktree-UI`'s `services.yaml`, once that branch
+  merges. Live already has it; the built file is in proposal §4 phase 4.
 
 ## 1. Why
 

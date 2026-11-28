@@ -216,6 +216,11 @@
 		reverse_proxy <LAN_PREFIX>.150:6767
 	}
 
+	@maintainerr host maintainerr.kaermorhen.fyi
+	handle @maintainerr {
+		reverse_proxy <LAN_PREFIX>.150:6246
+	}
+
 	# ---- Infrastructure -----------------------------------------------------
 	# These are the reason the proxy lives in an LXC and not on ciri: they must
 	# stay reachable by name while the docker VM is down.
