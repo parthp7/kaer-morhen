@@ -163,6 +163,7 @@ the four groups described after the table.
 | radarr | HTTP-Keyword | `http://<LAN_PREFIX>.150:7878/ping` → `OK` | servarr (Movies) |
 | bazarr | HTTP-Keyword | `http://<LAN_PREFIX>.150:6767/` → `Bazarr` | servarr (subtitles) |
 | seerr | HTTP-Keyword | `http://<LAN_PREFIX>.150:5055/api/v1/status` → `version` | servarr (requests); renamed from `jellyseerr` 2026-08-24 — URL and keyword unchanged, the label is cosmetic |
+| maintainerr | HTTP-Keyword | `http://<LAN_PREFIX>.150:6246/api/health/ready` → `"database":"ok"` | servarr (library cleanup), added 2026-11-18 ([proposal 016](proposals/016-maintainerr.md)). The readiness endpoint pings Maintainerr's SQLite DB, so it catches more than a bare `200` on `/`, and it is the same probe as the image's Docker healthcheck |
 | qbittorrent | HTTP | `http://<LAN_PREFIX>.150:8080/` | servarr; **doubles as gluetun liveness** — the port is published through gluetun, so it reddens if the VPN container dies |
 | flaresolverr | HTTP-Keyword | `http://<LAN_PREFIX>.150:8191/` → `FlareSolverr is ready` | servarr (Cloudflare solver) |
 | photos-backup | **Push** (86400 s → **90000 s**) | fed by `restic-photos.sh` on geralt, daily 05:00 IST | dead-man switch for the nightly restic backup ([backups](../scripts/backup/README.md)); silent from 2026-07-16, fixed 2026-07-30 — see below |
@@ -194,7 +195,7 @@ the status page and the dashboard their shape:
 | Group | Parent | Holds |
 |---|---|---|
 | `ciri` | — | everything on VM 150: `ciri-ping`, `memos`, `sure`, `paperless`, `immich`, `home`, `olivetin`, `pdf-stirling`, `image-mazanoke`, `n8n`, `n8n-hdfc-ingest`, `gpu health` |
-| `media-stack` | **`ciri`** | the media path only: `jellyfin`, `qbittorrent`, `prowlarr`, `sonarr`, `radarr`, `bazarr`, `seerr`, `flaresolverr`, `media mount`, `servarr vpn health`. Nested one level deeper so a media outage reads as one red subtree, not eleven red rows |
+| `media-stack` | **`ciri`** | the media path only: `jellyfin`, `qbittorrent`, `prowlarr`, `sonarr`, `radarr`, `bazarr`, `seerr`, `maintainerr`, `flaresolverr`, `media mount`, `servarr vpn health`. Nested one level deeper so a media outage reads as one red subtree, not twelve red rows |
 | `geralt` | — | `pihole1-dns`, `tailscale-2`, `media-export`, `proxy-caddy`, `proxy-tls` |
 | `yennefer` | — | `yennefer-ping`, `pihole2-dns`, `pbs`, `beszel`, `pulse`, `tailscale-1`, `photos-backup` |
 

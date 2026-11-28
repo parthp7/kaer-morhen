@@ -305,6 +305,42 @@ services:
     networks:
       - servarr_net
 
+  # ---- Library cleanup (proposal 016, added 2026-11-17) ---------------------
+  # Rules over Jellyfin watch data + Seerr requests -> "Leaving Soon" collection
+  # in Jellyfin -> after the grace period, deletes THROUGH the Sonarr/Radarr API.
+  #
+  # NO MEDIA MOUNT, on purpose: Maintainerr never touches files itself, so it
+  # gets neither /data nor the media guard. That keeps the hardlink contract
+  # out of its reach entirely, and means a missing media share can't make it
+  # write anywhere — it only has its own config dir on NVMe.
+  #
+  # Deleting a library file frees space only when the torrent copy of that
+  # hardlink is gone too: that is the seeding policy's job (qBit ratio 2.0 /
+  # 14 days -> Stop, *arr "Remove Completed"), see README "Seeding policy".
+  #
+  # Runs as jaskier (13000) like every other writer here; ./maintainerr must be
+  # chown'd 13000:13000 before first start. Upstream supports `user:` (unlike
+  # Seerr, whose uid is baked in). No built-in login: reachable only on the
+  # LAN/tailnet via maintainerr.kaermorhen.fyi, same exposure as the rest.
+  #
+  # Jellyfin lives in its own stack/network and is reached on its published
+  # port, http://<CIRI_IP>:8096 — the same way Seerr reaches it. A shared
+  # external network was considered (proposal 016) and dropped: name-based
+  # access wasn't worth a hand-created network and a Jellyfin recreate.
+  maintainerr:
+    image: ghcr.io/maintainerr/maintainerr:3.32.0
+    container_name: maintainerr
+    restart: unless-stopped
+    user: "13000:13000"
+    environment:
+      TZ: Asia/Kolkata
+    volumes:
+      - ./maintainerr:/opt/data
+    ports:
+      - "6246:6246"
+    networks:
+      - servarr_net               # sonarr:8989, radarr:7878, seerr:5055
+
 networks:
   servarr_net:
     driver: bridge

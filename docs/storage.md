@@ -1841,3 +1841,37 @@ Reformatting can't fix a controller hang. Stopgap: swap off.
 | **KEEP** — ALPM `max_performance` rule, `-12` pin (until geralt's test ends) | consistency across both nodes |
 | **Post-reinstall gotcha** — Pulse pins the PVE TLS fingerprint. Update it in Pulse → Settings → Proxmox → yennefer after any reinstall or certificate regeneration | Pulse polling failed until fixed |
 | **OPEN** — retire the old NFORCE after ~2 clean weeks (~2026-11-30) | |
+
+## Space reclaim 2026-11-17 / 18 — hardlinks were pinning the whole library
+
+[Proposal 016](proposals/016-maintainerr.md). This was not an incident, but it
+belongs here because it is about where the media disk's space actually goes.
+
+**Finding.** `/mnt/media` was **91 % full (827 G used, 90 G free)**.
+`du` put 822 G in `downloads/complete` and only ~5 G on top of that in
+`library/`, because a hardlinked inode is counted once. Nearly every library
+file was a hardlink to a torrent that was **still seeding**: qBittorrent had no
+share limits at all. Under the [hardlink contract](../configs/ciri/servarr/README.md#the-hardlink-contract-why-its-built-this-way),
+deleting a library file only drops one of two links, so **no library deletion
+could have freed space**.
+
+**What was done:**
+
+| Step | Used | Free |
+|---|---|---|
+| Start (11-17) | 827 G (91 %) | 90 G |
+| Removed torrent-only data: two superseded South Park releases, the unimportable Rush BDMV, two never-imported shows | 782 G (86 %) | 135 G |
+| Seeding policy on (ratio 2.0 / 14 days → Stop, *arr Remove Completed); forced and queued torrents fixed (11-18) | 777 G (85 %) | 140 G |
+
+Torrents went from 91 to 68. The seeding policy alone frees almost nothing, by
+design: once a torrent is removed, its library file still exists, with link
+count 1. Space comes back when Maintainerr later deletes that library file
+through Sonarr/Radarr. The first two collections hold 20.6 GiB (two movies,
+South Park S1–S2). See the servarr README sections
+[Seeding policy](../configs/ciri/servarr/README.md#seeding-policy-added-2026-11-18-proposal-016)
+and [Maintainerr](../configs/ciri/servarr/README.md#maintainerr--library-cleanup-added-2026-11-18-proposal-016).
+
+**Health check to keep:** `find /mnt/media/downloads/complete -type f -links 1 -size +100M`
+lists torrent data with no library twin, i.e. space that no library cleanup can
+reach. On 11-18, 7 such files remained, all featurettes or samples of torrents
+whose main files are imported. They leave with their torrents.
