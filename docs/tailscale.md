@@ -24,7 +24,7 @@ last-octet convention from [network.md](network.md).
 | Container nameserver | `1.1.1.1` — infra-tier convention ([dns.md](dns.md)): the box remote DNS flows *through* must not depend on the Pi-holes to boot |
 | App | tailscaled from the official Tailscale apt repo (Debian trixie channel); updates manual via `apt` (house policy — nothing auto-updates) |
 | Tailnet role | subnet router: `--advertise-routes=<LAN_PREFIX>.0/24`, `--accept-dns=false`, default SNAT on |
-| Admin console | route approved; **key expiry disabled**; split DNS `kaermorhen.internal` → `.101`, `.201` |
+| Admin console | route approved; **key expiry disabled**; split DNS `kaermorhen.internal` + `kaermorhen.fyi` (added 2026-08-21, see next steps) → `.101`, `.201` |
 | Monitoring | Uptime-Kuma ping monitor on `.203` (LAN-side liveness; see design notes for what it can't see) |
 | Backups | covered by yennefer's nightly 04:30 `--all 1` PBS job automatically; node identity lives in `/var/lib/tailscale` and travels with the container |
 
@@ -260,6 +260,58 @@ approved with tailscale-1 primary, key expiry disabled on **both** routers
 (`KeyExpiry: None` in `tailscale status --json`). Post-fixes re-verified
 same day: rootfs on `silver-guests`, tailscaled active after the move,
 `tailscale-2.kaermorhen.internal` → `.103` from both Pi-holes.
+
+## Clients — iPhone (set up 2026-12-02)
+
+Goal: Tailscale stays connected all the time, but only lab traffic goes
+through it. Only the `<LAN_PREFIX>.0/24` subnet route, tailnet `100.x`
+addresses, and `kaermorhen.fyi` / `kaermorhen.internal` lookups go home.
+All other browsing and DNS use the phone's own connection (Wi-Fi or LTE),
+not the home router or the Pi-holes. This is how the tailnet is already
+designed (split routes + split DNS). The phone only needs to not override
+it.
+
+| Where | Setting | Why |
+|---|---|---|
+| Admin console → DNS | **No global nameservers**. Every Pi-hole entry is **restricted to a domain** (`kaermorhen.fyi`, `kaermorhen.internal` → `.101`, `.201`) | An unrestricted nameserver would send every lookup home |
+| Admin console → DNS | **Override local DNS: off** | If on, all lookups go to tailnet nameservers |
+| iPhone → Tailscale app | **Exit Node: None** | An exit node sends all internet traffic home (full tunnel) |
+| iPhone → Tailscale app | **Use Tailscale DNS settings: on** | Split DNS needs it. With the two settings above, it only affects the two lab domains |
+| iPhone → Tailscale app → Settings | **VPN On Demand: on** (Wi-Fi + Cellular) | iOS reconnects the tunnel itself after drops and reboots |
+
+Verified 2026-12-02: console and app settings matched the table. After
+VPN On Demand was turned on, opening a `*.kaermorhen.fyi` URL brought the
+tunnel up automatically.
+
+Checking it (phone on LTE, Wi-Fi off):
+
+- `https://<app>.kaermorhen.fyi` loads → split DNS + subnet route work.
+- An ad-heavy site still shows ads → general browsing doesn't go through
+  the Pi-holes.
+- Pi-hole Query Log, filtered to `tailscale-1` (`.203`, SNAT, see design
+  notes): only `kaermorhen.*` lookups appear from the phone.
+
+Notes:
+
+- **One VPN at a time on iOS.** The phone also has Proton VPN for occasional
+  private browsing. Connecting Proton disconnects Tailscale (and the other
+  way round), so lab URLs fail while Proton is up. With On Demand on,
+  Tailscale may take the tunnel back from Proton; not yet tested. If it
+  does, turn VPN On Demand off for the Proton session and back on after.
+  Don't enable Proton's always-on / kill switch, which would block the
+  handover back.
+- **Both at once, if ever wanted**: Tailscale's paid Mullvad add-on (about
+  $5/month for 5 devices) adds Mullvad servers as exit nodes inside the
+  tailnet. Browsing goes through Mullvad while lab names and the subnet
+  route keep working, all in one VPN. Not adopted: Proton use is too
+  rare to justify it.
+- **Visited Wi-Fi on the same `/24` as home** breaks remote access: the
+  local route beats the subnet route, and the Pi-hole nameservers sit
+  inside the clashing range. Use LTE instead. Captive portals on such a
+  network may also need Tailscale off briefly to log in.
+- **Lab names depend on the Pi-holes.** If both are down, `*.kaermorhen.fyi`
+  fails remotely, but general browsing is unaffected (see the split DNS
+  failure domain in the design notes).
 
 ## Next steps (not yet built)
 
