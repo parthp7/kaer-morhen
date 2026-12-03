@@ -23,7 +23,20 @@
 
 const fs = require('fs');
 const path = require('path');
-const { parseSnapshot } = require('./screentime.js');
+const vm = require('vm');
+
+// Load the parser into a bare vm context — only the ECMAScript built-ins, no
+// Node globals (URL, Buffer, process, require…). That is closer to n8n's
+// Code-node sandbox than plain `require`: on 2026-12-03 the parser passed
+// every fixture under Node yet dropped every website line inside n8n, because
+// it used `new URL()`. A parser that reaches for a Node global now fails here.
+function loadParser() {
+  const sandbox = { module: { exports: {} } };
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'screentime.js'), 'utf8'), sandbox, { filename: 'screentime.js' });
+  return sandbox.module.exports;
+}
+const { parseSnapshot } = loadParser();
 
 function loadBlocks(file) {
   const text = fs.readFileSync(file, 'utf8').replace(/\r\n?/g, '\n');

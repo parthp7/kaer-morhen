@@ -71,14 +71,17 @@ function parseSent(s) {
 }
 
 // "http://www.Example.com/path" or "example.com" -> "example.com", or null.
+// Plain string work on purpose: n8n's Code-node sandbox has no `URL` global
+// (found in the 2026-12-03 e2e run — every website line was dropped), and the
+// fixture runner now executes this file in a bare vm context to keep it so.
 function parseDomain(s) {
-  let v = String(s).trim();
+  let v = String(s).trim().toLowerCase();
   if (!v) return null;
-  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) v = `http://${v}`;
-  let host;
-  try { host = new URL(v).hostname; } catch { return null; }
-  host = host.toLowerCase().replace(/^www\./, '').replace(/\.$/, '');
-  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) ? host : null;
+  v = v.replace(/^[a-z][a-z0-9+.-]*:\/\//, ''); // scheme
+  v = v.replace(/^[^@/?#]*@/, '');               // user:pass@
+  v = v.split(/[/?#]/)[0];                       // path, query, fragment
+  v = v.replace(/:\d+$/, '').replace(/\.$/, '').replace(/^www\./, '');
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v) ? v : null;
 }
 
 function reject(reason, raw, warnings = []) {
