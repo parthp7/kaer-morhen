@@ -1,9 +1,13 @@
 # Proposal 018 — respawn + stamina on ciri
 
-Status: **drafted 2026-12-03**, ready to execute. Requested by the user via
-the sidequests session (sidequests `main` cfdfa7b: respawn v2 + stamina).
-Proposal 017 (Screen Time ingest, branch `worktree-screentime-ingest`)
-depends on this one: its n8n workflow posts to respawn.
+Status: respawn **live** since 2026-12-03 (phases A–C verified; D/E/F
+pending). **stamina was deployed the same day and then retired** — the user
+decided to merge it into respawn (workouts become a respawn section; Apple
+Health ingest goes to respawn too). Teardown: §9. Everything below §8 about
+stamina is history, kept so the record matches what actually ran.
+Requested by the user via the sidequests session (sidequests `main` cfdfa7b).
+Proposal 017 (Screen Time ingest) depends on this one: its n8n workflow posts
+to respawn.
 
 ## 1. What and why
 
@@ -236,6 +240,53 @@ pihole-2 still answered DNS, but nothing listened on 80/443.
   `o` flags — per Pi-hole's config docs a non-optional port that fails to bind
   is fatal, so dropping `o` would trade a missing UI for a DNS outage
   (not tested here).
+
+## 9. stamina retired (2026-12-03, same day)
+
+User decision: stamina merges into respawn. sidequests confirmed the server
+side was disposable — `stamina.sqlite` held **0 events** (read via
+`/api/events`). Caveat passed on before teardown: unsynced workouts would
+live only in the phone's browser storage; open stamina and tap Sync first if
+any exist (sidequests imports them into respawn; event ids survive the merge).
+
+Order (stop serving first, then delete; the user runs all of it):
+
+1. **Kuma:** delete the `stamina` monitor (otherwise step 4 turns it red).
+2. **Caddy** (geralt, LXC 102) — removes the `@stamina` block and the blank
+   line after it, the same edit as the mirror:
+   ```bash
+   pct exec 102 -- cp /etc/caddy/Caddyfile /root/Caddyfile.before-stamina-removal
+   pct exec 102 -- sed -i '/@stamina host stamina\.kaermorhen\.fyi/,/^$/d' /etc/caddy/Caddyfile
+   pct exec 102 -- diff /root/Caddyfile.before-stamina-removal /etc/caddy/Caddyfile   # 5 lines removed
+   pct exec 102 -- caddy adapt --config /etc/caddy/Caddyfile > /dev/null && echo "syntax ok"
+   pct exec 102 -- bash -c 'set -a; . /etc/caddy/cloudflare.env; set +a; caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1 | tail -1'
+   pct exec 102 -- chown -R caddy:caddy /var/log/caddy
+   pct exec 102 -- systemctl reload caddy
+   ```
+3. **DNS** (geralt host, pihole-1; read-modify-write as in Phase B):
+   ```bash
+   OLD=$(pct exec 101 -- pihole-FTL --config dns.hosts)
+   echo "$OLD" > /root/dns.hosts.before-stamina-removal
+   to_json() {  # same helper as Phase B
+     sed 's/^[[:space:]]*\[//; s/\][[:space:]]*$//' | tr ',' '\n' \
+     | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -v '^$' \
+     | awk 'BEGIN{printf "["} {printf "%s\"%s\"", (NR>1?", ":""), $0} END{print "]"}'
+   }
+   NEWJSON=$(echo "$OLD" | to_json | python3 -c 'import json,sys; print(json.dumps([h for h in json.load(sys.stdin) if not h.endswith(" stamina.kaermorhen.fyi")]))')
+   echo "$OLD" | to_json | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))'   # N
+   echo "$NEWJSON"       | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))'   # must be N - 1
+   pct exec 101 -- pihole-FTL --config dns.hosts "$NEWJSON"
+   ```
+   then on ciri: `docker compose -f /data/stacks/nebula-sync/compose.yaml run --rm sync-now`.
+4. **ciri:**
+   ```bash
+   cd /data/stacks/stamina && docker compose down
+   rm -r /data/stacks/stamina
+   docker image rm sidequests/stamina:2026.12.03-cfdfa7b
+   ```
+
+Repo: `configs/ciri/stamina/` deleted, Caddy mirror updated (re-diffed
+against live afterwards). The 8083 port is free again.
 
 ## 7. Rollback (whole proposal)
 
