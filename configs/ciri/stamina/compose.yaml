@@ -1,0 +1,28 @@
+# Stack: stamina — sidequests app, same shape as respawn.
+# Design + runbook: docs/proposals/018-respawn-stamina.md
+# Mirror of ciri:/data/stacks/stamina/compose.yaml (CLAUDE.md mirror rule).
+#
+# Image built on the Mac and shipped with docker save/load (no registry):
+# pull_policy: never. Upgrade = new tag, ship, bump here, `up -d`.
+#
+# NO LOGIN, and the published port bypasses Caddy: LAN + tailnet only, by
+# design (proposal 018 §4). No secrets, so no .env.
+
+services:
+  stamina:
+    image: sidequests/stamina:2026.12.03-cfdfa7b
+    pull_policy: never
+    container_name: stamina
+    restart: unless-stopped
+    ports:
+      - "8083:8080"
+    volumes:
+      # Its SQLite — the only server state. Create as ciri (uid 1000) before
+      # the first `up`; a root-owned dir stops the app from starting.
+      - ./data:/data
+    environment:
+      TZ: Asia/Kolkata
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
