@@ -1,0 +1,533 @@
+{
+  "name": "Screen Time -> respawn",
+  "nodes": [
+    {
+      "id": "017-01-schedule",
+      "name": "Every 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "017-02-pull",
+      "name": "Pull inbox",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.SCREENTIME_INBOX_URL }}/pull",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "<SET IN UI>",
+          "name": "screentime inbox PULL token"
+        }
+      }
+    },
+    {
+      "id": "017-03-parse",
+      "name": "Parse snapshots",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// screentime.js — turn one \"Screen Time Snapshot\" Shortcut body into respawn's\n// ingest payload (POST /api/ingest/screentime, contract in proposal 017).\n//\n// Pure functions, no I/O, no n8n globals. Embedded verbatim into the n8n Code\n// node by the workflow builder and run against parser/fixtures/ by\n// parser/run-screentime-fixtures.js. Edit it here only.\n//\n// Input (Format 1), as the Shortcut produces it:\n//\n//   Format: 1\n//   Kind: Snapshot                      snapshot | final, any case\n//   Date: 2026-12-02                    the day the numbers belong to\n//   Sent: 2026-12-02T14:00:05+05:30     when the phone took it (offset required)\n//   App: Reddit = 7225                  seconds; the name ends at the LAST \" = \"\n//   Web: http://qimanga.com = 304       reduced to the host name\n//\n// Contract:\n//   parseSnapshot(text) -> { status, payload?, warnings, reason?, raw }\n//     status 'ok'      payload is ready to POST. `warnings` lists entry lines\n//                      that were dropped (bad duration, unknown line type…):\n//                      post anyway, but alert — one odd line must not block\n//                      the whole day.\n//     status 'reject'  the header is wrong or this is not a snapshot at all.\n//                      Nothing is postable; alert with the raw text.\n//\n// Design rules:\n//   - headers are strict, entries are tolerant: a bad header makes the whole\n//     message meaningless, a bad entry only loses that one line;\n//   - never invent numbers: decimals are rounded, grouping commas removed,\n//     but anything ambiguous (\"7.224,5\") is dropped with a warning;\n//   - do not merge, filter or rename entries: duplicates, bundle-id names and\n//     system processes go through as-is. Judging them is respawn's job.\n\n'use strict';\n\nconst SOURCE = 'iphone-shortcut';\nconst MAX_SECONDS = 86400;\nconst MAX_ENTRIES = 500;\nconst MAX_NAME = 120;\nconst HEADERS = ['format', 'kind', 'date', 'sent'];\n\n// \"7225\", \"7,225\", \"1,23,456\", \"7225.4\", \"7,224.582\" -> integer seconds, or null.\nfunction parseSeconds(s) {\n  const m = String(s).trim().match(/^(\\d{1,3}(?:,\\d{2,3})+|\\d+)(?:\\.(\\d+))?$/);\n  if (!m) return null;\n  const n = Math.round(Number(`${m[1].replace(/,/g, '')}.${m[2] || '0'}`));\n  return Number.isSafeInteger(n) ? n : null;\n}\n\n// A real calendar day in YYYY-MM-DD, or null. (Date.UTC rolls 11-31 into 12-01,\n// so round-trip it.)\nfunction parseDay(s) {\n  const m = String(s).trim().match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);\n  if (!m) return null;\n  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));\n  if (d.getUTCFullYear() !== +m[1] || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) return null;\n  return m[0];\n}\n\n// RFC 3339 with an explicit offset. \"+0530\" is normalised to \"+05:30\";\n// a missing offset is refused rather than guessed.\nfunction parseSent(s) {\n  const m = String(s).trim().match(\n    /^(\\d{4}-\\d{2}-\\d{2})T(\\d{2}:\\d{2}:\\d{2})(\\.\\d+)?(Z|[+-]\\d{2}:?\\d{2})$/,\n  );\n  if (!m || !parseDay(m[1])) return null;\n  let off = m[4];\n  if (off !== 'Z' && !off.includes(':')) off = `${off.slice(0, 3)}:${off.slice(3)}`;\n  const out = `${m[1]}T${m[2]}${m[3] || ''}${off}`;\n  return Number.isNaN(Date.parse(out)) ? null : out;\n}\n\n// \"http://www.Example.com/path\" or \"example.com\" -> \"example.com\", or null.\n// Plain string work on purpose: n8n's Code-node sandbox has no `URL` global\n// (found in the 2026-12-03 e2e run — every website line was dropped), and the\n// fixture runner now executes this file in a bare vm context to keep it so.\nfunction parseDomain(s) {\n  let v = String(s).trim().toLowerCase();\n  if (!v) return null;\n  v = v.replace(/^[a-z][a-z0-9+.-]*:\\/\\//, ''); // scheme\n  v = v.replace(/^[^@/?#]*@/, '');               // user:pass@\n  v = v.split(/[/?#]/)[0];                       // path, query, fragment\n  v = v.replace(/:\\d+$/, '').replace(/\\.$/, '').replace(/^www\\./, '');\n  return /^[a-z0-9-]+(\\.[a-z0-9-]+)+$/.test(v) ? v : null;\n}\n\nfunction reject(reason, raw, warnings = []) {\n  return { status: 'reject', reason, warnings, raw };\n}\n\nfunction parseSnapshot(text) {\n  const raw = String(text == null ? '' : text);\n  const lines = raw.replace(/\\r\\n?/g, '\\n').split('\\n').map((l) => l.trim()).filter(Boolean);\n  if (!lines.length) return reject('empty body', raw);\n\n  // ---- headers: the first four lines, each exactly once\n  const head = {};\n  let i = 0;\n  for (; i < lines.length; i += 1) {\n    const m = lines[i].match(/^([A-Za-z]+):\\s*(.*)$/);\n    if (!m || !HEADERS.includes(m[1].toLowerCase())) break;\n    const key = m[1].toLowerCase();\n    if (key in head) return reject(`duplicate header \"${m[1]}\"`, raw);\n    head[key] = m[2].trim();\n  }\n  if (!Object.keys(head).length) return reject('not a Screen Time snapshot (no headers)', raw);\n  for (const h of HEADERS) if (!(h in head)) return reject(`missing header \"${h}\"`, raw);\n  if (head.format !== '1') return reject(`unsupported Format \"${head.format}\"`, raw);\n\n  const kind = head.kind.toLowerCase();\n  if (kind !== 'snapshot' && kind !== 'final') return reject(`bad Kind \"${head.kind}\"`, raw);\n  const date = parseDay(head.date);\n  if (!date) return reject(`bad Date \"${head.date}\"`, raw);\n  const sentAt = parseSent(head.sent);\n  if (!sentAt) return reject(`bad Sent \"${head.sent}\" (needs a time-zone offset)`, raw);\n\n  // ---- entries: tolerant, one warning per dropped line\n  const apps = [];\n  const websites = [];\n  const warnings = [];\n  for (const line of lines.slice(i)) {\n    // greedy (.+) makes the name end at the LAST \" = \"\n    const m = line.match(/^(App|Web):\\s*(.+)\\s=\\s*(\\S+)$/i);\n    if (!m) { warnings.push(`unrecognised line: ${line}`); continue; }\n    const seconds = parseSeconds(m[3]);\n    if (seconds === null || seconds > MAX_SECONDS) {\n      warnings.push(`bad duration \"${m[3]}\": ${line}`);\n      continue;\n    }\n    if (m[1].toLowerCase() === 'app') {\n      const name = m[2].trim();\n      if (!name || name.length > MAX_NAME) { warnings.push(`bad app name: ${line}`); continue; }\n      apps.push({ name, seconds });\n    } else {\n      const domain = parseDomain(m[2]);\n      if (!domain) { warnings.push(`bad website: ${line}`); continue; }\n      websites.push({ domain, seconds });\n    }\n  }\n  if (apps.length > MAX_ENTRIES || websites.length > MAX_ENTRIES) {\n    return reject(`too many entries (${apps.length} apps, ${websites.length} websites; max ${MAX_ENTRIES})`, raw, warnings);\n  }\n\n  return {\n    status: 'ok',\n    payload: { date, sent_at: sentAt, kind, source: SOURCE, apps, websites },\n    warnings,\n    raw,\n  };\n}\n\n\n// ---- n8n glue (generated by workflows/build-screentime-workflow.js) --------\n// Input: the /pull response {rows:[{id, received_at, body}], remaining}.\n// Output: one item per row. Zero rows -> zero items -> the run ends here.\nconst out = [];\nfor (const item of $input.all()) {\n  const rows = (item.json && item.json.rows) || [];\n  for (const row of rows) {\n    const res = parseSnapshot(row.body);\n    out.push({ json: {\n      inbox_id: row.id,\n      received_at: row.received_at,\n      status: res.status,\n      reason: res.reason || null,\n      warnings: res.warnings || [],\n      payload: res.payload || null,\n      raw: String(row.body == null ? '' : row.body).slice(0, 4000),\n    } });\n  }\n}\nreturn out;\n"
+      }
+    },
+    {
+      "id": "017-04-ok",
+      "name": "Parsed ok?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "parsed-ok",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ok",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "017-05-respawn",
+      "name": "POST respawn",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.RESPAWN_URL }}/api/ingest/screentime",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "<SET IN UI>",
+          "name": "respawn ingest token"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "017-06-classify",
+      "name": "Classify",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst src = $('Parse snapshots').item.json;\nconst base = {\n  inbox_id: src.inbox_id,\n  date: src.payload ? src.payload.date : null,\n  kind: src.payload ? src.payload.kind : null,\n  sent_at: src.payload ? src.payload.sent_at : null,\n};\nconst ack = (extra) => ({ json: { ...base, outcome: 'ack', kuma: false, alert: null, ...extra } });\nconst retry = (detail, alert = null) => ({ json: { ...base, outcome: 'retry', kuma: false, alert, detail } });\n\n// 1. The parser refused it: nothing is postable, retrying cannot help.\nif (src.status !== 'ok') {\n  return ack({ alert: 'rejected by parser: ' + src.reason, raw: src.raw });\n}\n\n// 2. respawn answered (neverError: 4xx/5xx arrive here as data, not errors).\nconst code = typeof $json.statusCode === 'number' ? $json.statusCode : null;\nif (code === null) {\n  // Network error / timeout: the error output carries no statusCode.\n  const e = $json.error;\n  return retry(String((e && (e.message || e.description)) || e || 'no response').slice(0, 300));\n}\nconst body = $json.body;\nconst bodyText = typeof body === 'string' ? body : JSON.stringify(body);\n\nif (code >= 200 && code < 300) {\n  const dropped = src.warnings || [];\n  return ack({\n    kuma: true,\n    respawn: body && body.status ? body.status : null,\n    alert: dropped.length\n      ? dropped.length + ' line(s) dropped by the parser (rest was stored):\\n' + dropped.join('\\n')\n      : null,\n    raw: dropped.length ? src.raw : null,\n  });\n}\nif (code >= 500 || code === 429 || code === 408) return retry('respawn ' + code + ': ' + String(bodyText).slice(0, 300));\n\n// 401/403/404 are CONFIGURATION errors (wrong token, ingest switched off,\n// wrong URL): the payload is fine and will be accepted once the setting is\n// fixed, so keep the row and alert — every run, until someone fixes it.\n// Acking these lost two real snapshots on 2026-12-03 (first live run: the\n// n8n credential did not match respawn's token).\nif (code === 401 || code === 403 || code === 404) {\n  return retry('respawn ' + code, 'respawn ' + code + ' — fix the n8n credential / respawn ingest config; rows are kept: ' + String(bodyText).slice(0, 300));\n}\n\n// 400/413 (and any other 4xx): the PAYLOAD is the problem; a retry gets the\n// same answer forever, so alert once and let the row go.\nreturn ack({ alert: 'respawn ' + code + ': ' + String(bodyText).slice(0, 600), raw: src.raw });\n"
+      }
+    },
+    {
+      "id": "017-07-alert-if",
+      "name": "Alert?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-alert",
+              "leftValue": "={{ $json.alert || \"\" }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "017-08-ntfy",
+      "name": "ntfy: Screen Time",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.NTFY_BASE_URL || 'https://ntfy.sh') }}/{{ $env.NTFY_TOPIC }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Title",
+              "value": "={{ $json.kind ? \"Screen Time: \" + $json.kind + \" \" + $json.date + \" needs a look\" : \"Screen Time: unreadable inbox row \" + $json.inbox_id }}"
+            },
+            {
+              "name": "Tags",
+              "value": "iphone,warning"
+            },
+            {
+              "name": "Priority",
+              "value": "3"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain; charset=utf-8",
+        "body": "={{ ($json.alert + ($json.raw ? \"\\n\\n\" + $json.raw : \"\")).slice(0, 1500) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "017-09-collect",
+      "name": "Collect acks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        420
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst items = $input.all().map((i) => i.json);\nconst ids = items.filter((i) => i.outcome === 'ack').map((i) => i.inbox_id);\nreturn [{ json: {\n  ids,\n  acked: ids.length,\n  retried: items.filter((i) => i.outcome === 'retry').length,\n  applied: items.filter((i) => i.respawn === 'applied').length,\n  kuma: items.some((i) => i.kuma),\n} }];\n"
+      }
+    },
+    {
+      "id": "017-10-any-ack",
+      "name": "Any acks?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        420
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-acks",
+              "leftValue": "={{ $json.acked }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "017-11-ack",
+      "name": "Ack inbox",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        420
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SCREENTIME_INBOX_URL }}/ack",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ids: $json.ids }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "<SET IN UI>",
+          "name": "screentime inbox PULL token"
+        }
+      }
+    },
+    {
+      "id": "017-12-kuma-if",
+      "name": "Heartbeat?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1980,
+        420
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "kuma-earned",
+              "leftValue": "={{ $('Collect acks').first().json.kuma }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "kuma-set",
+              "leftValue": "={{ $env.KUMA_PUSH_URL_SCREENTIME || \"\" }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "017-13-kuma",
+      "name": "Kuma push (heartbeat)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        420
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.KUMA_PUSH_URL_SCREENTIME }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "status",
+              "value": "up"
+            },
+            {
+              "name": "msg",
+              "value": "=acked {{ $('Collect acks').first().json.acked }}, applied {{ $('Collect acks').first().json.applied }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Every 5 minutes": {
+      "main": [
+        [
+          {
+            "node": "Pull inbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pull inbox": {
+      "main": [
+        [
+          {
+            "node": "Parse snapshots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse snapshots": {
+      "main": [
+        [
+          {
+            "node": "Parsed ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsed ok?": {
+      "main": [
+        [
+          {
+            "node": "POST respawn",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST respawn": {
+      "main": [
+        [
+          {
+            "node": "Classify",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify": {
+      "main": [
+        [
+          {
+            "node": "Alert?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Collect acks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert?": {
+      "main": [
+        [
+          {
+            "node": "ntfy: Screen Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect acks": {
+      "main": [
+        [
+          {
+            "node": "Any acks?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any acks?": {
+      "main": [
+        [
+          {
+            "node": "Ack inbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ack inbox": {
+      "main": [
+        [
+          {
+            "node": "Heartbeat?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Heartbeat?": {
+      "main": [
+        [
+          {
+            "node": "Kuma push (heartbeat)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "saveExecutionProgress": false,
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "meta": {
+    "generatedBy": "configs/ciri/n8n/workflows/build-screentime-workflow.js",
+    "instanceId": "<n8n instance>"
+  }
+}

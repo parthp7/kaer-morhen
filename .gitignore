@@ -26,3 +26,10 @@ bitwarden_encrypted_export_*
 
 # Claude Code local state: session worktrees and per-machine settings.
 .claude/
+
+# screentime-inbox Worker (proposal 017): the real wrangler.toml carries the D1
+# database id; .dev.vars holds local test tokens; the rest is build/runtime state.
+configs/cloudflare/screentime-inbox/wrangler.toml
+configs/cloudflare/screentime-inbox/.dev.vars
+configs/cloudflare/screentime-inbox/.wrangler/
+configs/cloudflare/screentime-inbox/node_modules/

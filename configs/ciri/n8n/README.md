@@ -295,7 +295,76 @@ exported — see Files).
   `build-workflow.js` reintroduces the 2–3 minute replies documented in
   [configs/ciri/ai](../ai/README.md).
 
+## Screen Time → respawn (proposal 017)
+
+Second workflow, **`Screen Time -> respawn`**. Every 5 minutes it pulls iPhone
+Screen Time snapshots from the Cloudflare inbox
+([Worker README](../../cloudflare/screentime-inbox/README.md)), parses them
+with `parser/screentime.js`, POSTs them to respawn over `n8n_net`, and acks.
+Design and the ack rules: [proposal 017](../../../docs/proposals/017-screentime-ingest.md).
+Phone side: [shortcut/screentime.md](shortcut/screentime.md).
+
+| | |
+|---|---|
+| Builder | `workflows/build-screentime-workflow.js` → `workflows/screentime-to-respawn.json` (13 nodes) |
+| Parser tests | `node parser/run-screentime-fixtures.js` — loads the parser in a bare `vm` (no `URL`, `Buffer`, …), like n8n's sandbox |
+| Env (compose) | `SCREENTIME_INBOX_URL`, `RESPAWN_URL` (both defaulted), `KUMA_PUSH_URL_SCREENTIME` (optional) |
+| Credentials | Header Auth `screentime inbox PULL token` (Pull, Ack) · `respawn ingest token` (POST respawn) — value `Bearer <token>` |
+| Kuma | Push `n8n-screentime-ingest`, heartbeat **6 h**, pushed only when respawn stored something |
+| ntfy | same lab topic; title starts `Screen Time:` |
+
+**First deploy** (new workflow — no id to preserve yet):
+
+```bash
+# Mac, from the worktree
+scp configs/ciri/n8n/compose.yaml lab-ciri:/data/stacks/n8n/compose.yaml
+# ciri: add KUMA_PUSH_URL_SCREENTIME=… to /data/stacks/n8n/.env, then
+cd /data/stacks/n8n && docker compose up -d
+docker exec n8n printenv SCREENTIME_INBOX_URL RESPAWN_URL   # both set
+```
+
+Then in the n8n UI: create the two credentials; **Import from File**
+`workflows/screentime-to-respawn.json` (never paste — see the HDFC gotcha);
+select the matching credential on *Pull inbox*, *Ack inbox* and *POST
+respawn*; Publish. Record `N8N_SCREENTIME_WORKFLOW_ID`,
+`N8N_CRED_ID_SCREENTIME_INBOX` and `N8N_CRED_ID_RESPAWN` in
+`secrets.local.yaml`: later changes go through the in-place deploy above,
+with `build-screentime-workflow.js --out` instead of `build-workflow.js`.
+
+**Gotchas found in the 2026-12-03 e2e run** (real n8n 2.45.7 on the Mac):
+
+- **No `URL` global in Code nodes.** The parser passed every fixture under
+  Node but dropped every website line inside n8n. Use plain string work; the
+  fixture runner's bare `vm` now catches this.
+- **HTTP Request `specifyBody: 'string'` form-encodes.** ntfy received
+  `{"<message>":""}` with `+` turned into spaces. The Screen Time ntfy node
+  uses `contentType: 'raw'` + `text/plain`. *The HDFC ntfy node still has the
+  old setting* — follow-up below.
+- **A node fed by two branches runs once per branch.** Parser rejects reach
+  *Classify* through the IF's false output, so *Collect acks* → *Ack inbox*
+  runs twice in such a run. Correct (acks are idempotent), just two calls.
+- **`n8n execute --id` needs an Execute Workflow Trigger**, and inside the
+  running container a free broker port (`-e N8N_RUNNERS_BROKER_PORT=5690`).
+  The e2e harness added a test-only trigger to its copy; the tracked JSON has
+  only the schedule.
+
 ## Follow-ups
+
+- **Why did HDFC stay dead after ciri's 2026-11-18 reboot?** Its IMAP trigger
+  never came back: no 993 connection, no executions, last Sure entry
+  2026-11-18 06:28, until a manual **Publish** on 2026-12-03 revived it and
+  drained 78 queued alerts. It is *not* "restarts unpublish": a
+  `docker compose up -d` on 2026-12-03 15:36 re-activated both workflows by
+  itself (IMAP back, Screen Time exec 273 two minutes later). The startup line
+  `Processed 0 draft workflows, 0 published workflows` shows on healthy starts
+  too — ignore it. Unproven suspect: activation failed at boot (network/DNS
+  not ready) and was never retried. Until known: after a ciri **reboot**,
+  check for the 993 connection and a fresh `trigger` execution per workflow.
+  Also: why did the 48 h `n8n-hdfc-ingest` push monitor go unnoticed?
+- **HDFC ntfy body encoding.** `ntfy: needs review` in `build-workflow.js`
+  uses `specifyBody: 'string'`, which the Screen Time e2e run showed is sent
+  form-encoded. Check a real HDFC alert on the phone; if it shows
+  `{"…":""}`, switch it to `contentType: 'raw'` like the Screen Time node.
 
 - Second source: HDFC's own alert emails (every UPI transaction is emailed)
   forwarded into the relay inbox by a Gmail filter — a second extractor in

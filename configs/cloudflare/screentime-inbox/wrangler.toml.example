@@ -1,0 +1,31 @@
+# Template for wrangler.toml (git-ignored). Copy it, then replace
+# <D1_DATABASE_ID> with the id printed by `wrangler d1 create` (see README).
+name = "screentime-inbox"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Reachable only on our own hostname: no *.workers.dev URL, no preview URLs.
+workers_dev = false
+preview_urls = false
+
+# Custom Domain: Cloudflare creates the DNS record (pointing at its own edge)
+# and the certificate. Nothing in DNS points at the lab.
+routes = [
+  { pattern = "ingest.kaermorhen.fyi", custom_domain = true },
+]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "screentime-inbox"
+database_id = "<D1_DATABASE_ID>"
+migrations_dir = "migrations"
+
+# Daily retention sweep at 21:30 UTC = 03:00 IST (Cron Triggers run in UTC).
+[triggers]
+crons = ["30 21 * * *"]
+
+# Keep request logs in the Cloudflare dashboard (Workers → screentime-inbox → Logs).
+[observability]
+enabled = true
+
+# PUSH_TOKEN and PULL_TOKEN are secrets: `wrangler secret put`, never here.

@@ -11,7 +11,9 @@
 #   - nothing here listens beyond ciri's LAN address; the only reachable name
 #     is n8n.kaermorhen.fyi through Caddy (LXC 202), tailnet included;
 #   - outbound calls are Gmail IMAP (relay inbox), Sure and Ollama on this
-#     same VM, Kuma on .104, and ntfy.sh — nothing else.
+#     same VM, Kuma on .104, ntfy.sh, and — for Screen Time (proposal 017) —
+#     the Cloudflare Worker at ingest.kaermorhen.fyi and respawn on n8n_net.
+#     Nothing else.
 
 services:
   n8n:
@@ -94,6 +96,15 @@ services:
       # Health + alerts. Kuma by IP (never by name — see uptime-kuma.md).
       KUMA_PUSH_URL: ${KUMA_PUSH_URL:-}
       NTFY_TOPIC: ${NTFY_TOPIC:?set in .env}
+      # ---- Screen Time -> respawn (proposal 017), read via $env ------------
+      # Defaults, not `:?`: a missing line here must not stop n8n — and with
+      # it the HDFC pipeline — from starting. Tokens are n8n credentials.
+      # Cloudflare Worker inbox: n8n pulls + acks; the lab stays outbound-only.
+      SCREENTIME_INBOX_URL: ${SCREENTIME_INBOX_URL:-https://ingest.kaermorhen.fyi}
+      # respawn is attached to n8n_net (proposal 018), so by container name.
+      RESPAWN_URL: ${RESPAWN_URL:-http://respawn:8080}
+      # Push monitor `n8n-screentime-ingest` (6 h heartbeat). Empty = no push.
+      KUMA_PUSH_URL_SCREENTIME: ${KUMA_PUSH_URL_SCREENTIME:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz >/dev/null 2>&1 || exit 1"]
       interval: 30s
