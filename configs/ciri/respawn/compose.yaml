@@ -14,7 +14,9 @@
 
 services:
   respawn:
-    image: sidequests/respawn:2026.12.03-cfdfa7b
+    # d39e4ff: stamina merged in (workouts) + Apple Health ingest for the
+    # Marrow app (018 §10). Previous: 2026.12.03-a6ad95a (HAE-era, rejects Marrow).
+    image: sidequests/respawn:2026.12.04-d39e4ff
     pull_policy: never
     container_name: respawn
     restart: unless-stopped
@@ -22,7 +24,8 @@ services:
       # 8080 on ciri is qBittorrent's, 8081 is shrink's.
       - "8082:8080"
     volumes:
-      # respawn.sqlite, screentime.sqlite, Steam state — the ONLY server state.
+      # respawn.sqlite, screentime.sqlite, health.sqlite (dedup memory),
+      # Steam state — the ONLY server state.
       # Must exist and be owned by ciri (uid 1000 = the image's `node` user)
       # BEFORE the first `up`, or Docker creates it root-owned and the app
       # cannot start. Covered by VM 150's nightly PBS backup (/data is scsi1).
@@ -34,6 +37,11 @@ services:
       # as a Header Auth credential). Required here so a missing .env fails at
       # `up` instead of silently turning ingest off (respawn answers 404).
       SCREENTIME_INGEST_TOKEN: ${SCREENTIME_INGEST_TOKEN:?set in .env}
+      # Bearer token for POST /api/ingest/health — the Marrow app on the
+      # iPhone posts straight here (via Caddy, LAN/tailnet), not via n8n or
+      # the Cloudflare inbox. Separate from the Screen Time token so each
+      # rotates alone. Optional: empty or < 32 chars = health ingest off (404).
+      HEALTH_INGEST_TOKEN: ${HEALTH_INGEST_TOKEN:-}
       # Optional: Steam playtime -> game sessions. Empty = feature off.
       STEAM_API_KEY: ${STEAM_API_KEY:-}
       STEAM_ID: ${STEAM_ID:-}

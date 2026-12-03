@@ -8,10 +8,11 @@ local-built image. Design, decisions and runbook:
 |---|---|
 | Image | `sidequests/respawn:<YYYY.MM.DD>-<commit>` — built on the Mac, `docker save`/`load`, `pull_policy: never` |
 | URL | `https://respawn.kaermorhen.fyi` (Caddy on geralt LXC 102) · bare `http://<LAN_PREFIX>.150:8082` |
-| State | `/data/stacks/respawn/data` → `/data`: `respawn.sqlite`, `screentime.sqlite`, Steam state. Covered by VM 150's nightly PBS backup |
+| State | `/data/stacks/respawn/data` → `/data`: `respawn.sqlite`, `screentime.sqlite`, `health.sqlite`, Steam state. Covered by VM 150's nightly PBS backup |
 | Health | `GET /api/health` (also the image's Docker healthcheck) |
 | Networks | `default` + external `n8n_n8n_net` (n8n posts to `http://respawn:8080/api/ingest/screentime`) |
-| Secrets | `.env` (chmod 600): `SCREENTIME_INGEST_TOKEN` (required), `STEAM_API_KEY` / `STEAM_ID` (optional) |
+| Secrets | `.env` (chmod 600): `SCREENTIME_INGEST_TOKEN` (required), `HEALTH_INGEST_TOKEN`, `STEAM_API_KEY` / `STEAM_ID` (optional) |
+| Ingest | `POST /api/ingest/screentime` ← n8n ([proposal 017](../../../docs/proposals/017-screentime-ingest.md)) · `POST /api/ingest/health` ← the free **Marrow** app on the iPhone, direct via `https://respawn.kaermorhen.fyi` (018 §10). Each has its own bearer token; unset/short = that endpoint 404s |
 | Auth | **none** — LAN + tailnet only; the published port bypasses Caddy |
 
 ## Upgrade
