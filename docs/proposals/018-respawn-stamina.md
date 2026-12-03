@@ -295,3 +295,51 @@ C from their rollback copies, delete the two Kuma monitors. The images can be
 removed with `docker image rm`. Nothing else in the lab depends on these
 apps except the Screen Time workflow (017), which then fails its respawn POST,
 leaves rows un-acked in the Cloudflare inbox, and alerts — no data loss.
+
+## 10. Apple Health ingest — sender: Marrow (2026-12-03/04)
+
+sidequests merged stamina into respawn (workouts are a respawn section now)
+and added a second ingest endpoint. Contract: sidequests `docs/health-ingest.md`.
+
+**Sender history.** First designed for Health Auto Export; its automations
+need Premium ($1.99/mo, $6.99/yr, $24.99 lifetime in the US). The user chose
+**no paid options**, so HAE support was **removed** from respawn and the
+free iPhone app **Marrow** is the sender (sidequests 111c22d). A home-built
+Shortcut posting daily totals was the other free candidate (proposed by
+sidequests, not taken). The stack is identical for any of them.
+
+| | |
+|---|---|
+| Image | **`sidequests/respawn:2026.12.04-d39e4ff`** — Marrow-ready (sidequests main d39e4ff). Smoke-tested by sidequests under `cap_drop: ALL`: 401 without token; Marrow nested metrics, rows shape and a workout all `changed`. Replaces `2026.12.03-a6ad95a`, deployed 2026-12-03, which answers **400** to Marrow's metric posts (plain-day dates) |
+| Checking metric names | after a real post, `docker logs respawn` shows `respawn: health ingest {…}` with `received` / `changed` / `skipped` / `ignoredMetrics` |
+| Endpoint | `POST /api/ingest/health` — same container, :8082 / `https://respawn.kaermorhen.fyi` |
+| Auth | `HEALTH_INGEST_TOKEN` (bearer, ≥ 32 chars), **optional** in compose — unset = endpoint off (404). Separate from the Screen Time token so each rotates alone |
+| Path | **Marrow posts directly from the phone** (LAN/tailnet, through Caddy) as JSON with the headers you configure. No Cloudflare inbox, no n8n: Marrow retries a failed run from the last good window on its next turn and re-sends the 2 days before each run, so the queue the Screen Time path needed is built into the sender |
+| Body size | respawn allows 20 MB. **Caddy imposes no cap** on this host — checked live 2026-12-03: 2–5 MB POSTs reached respawn (its own 1 MB Screen Time 413 JSON came back identical via Caddy and direct) |
+| State | `/data/health.sqlite` (dedup memory), inside the backed-up `./data` — present since the a6ad95a deploy |
+| Unchanged | ports, networks, capabilities, Caddy, DNS |
+
+**Done 2026-12-03** (user ran it; verified read-only): image a6ad95a shipped
+with `docker save | ssh | docker load`, compose scp'd (live == repo),
+`HEALTH_INGEST_TOKEN` (64 chars) in `.env` (still 600), `up -d`. Container
+healthy; `/api/ingest/health` and `/api/ingest/screentime` both **401**
+without a token; `health.sqlite` created; Screen Time intact (12 snapshots
+kept, n8n runs `success` after the swap).
+
+**Next** (when sidequests sends the Marrow-ready tag): bump the tag here,
+ship + `up -d` as above, then set Marrow up on the phone (URL
+`https://respawn.kaermorhen.fyi/api/ingest/health`, header
+`Authorization: Bearer <HEALTH_INGEST_TOKEN>`) and verify a real post lands.
+Then remove the old images (`…-cfdfa7b`, and `…-a6ad95a` once the new one is
+verified) — each is the rollback for the next until then.
+
+**Done 2026-12-04** (verified read-only): `2026.12.04-d39e4ff` shipped and
+up (healthy, live compose == repo, health ingest 401 without a token). First
+real Marrow sync: `respawn: health ingest {"status":"ok","received":83,
+"changed":83,"skipped":0,"ignoredMetrics":[]}` — a 7-day backfill (Nov 27 –
+Dec 3) of steps, walking/running distance, flights, active + resting energy,
+exercise and stand time, heart rate, resting HR, HRV, respiratory rate, sleep
+hours, plus nightly sleep summaries. Not in it: weight, VO₂ max, mindful
+minutes, workouts (not selected in Marrow or no recent data). Screen Time
+unaffected (n8n `success`, 13 snapshots). Old images `…-a6ad95a` and
+`…-cfdfa7b` removed by the user; only `…-d39e4ff` remains.
