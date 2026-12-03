@@ -32,6 +32,17 @@
 		}
 	}
 
+	# ---- Personal apps ----------------------------------------------------
+	@respawn host respawn.kaermorhen.fyi
+	handle @respawn {
+		reverse_proxy <LAN_PREFIX>.150:8082
+	}
+
+	@stamina host stamina.kaermorhen.fyi
+	handle @stamina {
+		reverse_proxy <LAN_PREFIX>.150:8083
+	}
+
 	# ---- Password manager --------------------------------------------------
 	@vault host vault.kaermorhen.fyi
 	handle @vault {
