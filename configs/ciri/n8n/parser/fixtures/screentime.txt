@@ -1,0 +1,190 @@
+# Screen Time Snapshot fixtures for parser/screentime.js.
+# Blocks are separated by a line "----"; the first line of each block is its
+# expectation (format: see the header of parser/run-screentime-fixtures.js).
+#
+# Blocks 1-2 are REDACTED from real Shortcut output (2026-12-03, iOS 26):
+# the shapes are the phone's — "Kind: Final" capitalised by iOS, http:// on
+# websites, duplicate display names, a bundle id standing in for a name, a
+# colon inside a name, system processes listed as apps — but personal apps and
+# sites are swapped for neutral ones. Unredacted originals: fixtures/private/.
+# Everything after them is SYNTHETIC, one edge case per block.
+expect: ok kind=final date=2026-12-02 sent_at=2026-12-03T00:13:29+05:30 apps=18 websites=5 app_seconds=26289 web_seconds=511 warnings=0 first_app=Reddit=7225 first_web=example-manga.com=304 app.2=Shortcuts=5112 app.12=Shortcuts=78 app.8=com.example.Shop=144 app.16="Video Site: Social Videos=6" web.1=explore.example.org=153 web.4=paperless.kaermorhen.fyi=7
+Format: 1
+Kind: Final
+Date: 2026-12-02
+Sent: 2026-12-03T00:13:29+05:30
+App: Reddit = 7225
+App: YouTube = 5330
+App: Shortcuts = 5112
+App: Instagram = 3609
+App: InCallService = 2366
+App: Threads = 1623
+Web: http://example-manga.com = 304
+App: WhatsApp = 223
+App: Shop = 205
+Web: http://explore.example.org = 153
+App: com.example.Shop = 144
+App: Phone = 140
+App: Messages = 94
+App: EyeReliefUI = 94
+App: Shortcuts = 78
+Web: http://example.com = 36
+App: App Control = 17
+Web: http://sub.domain.gov.in = 11
+App: User Authentication = 12
+App: Web = 8
+Web: http://paperless.kaermorhen.fyi = 7
+App: Video Site: Social Videos = 6
+App: Camera = 3
+----
+expect: ok kind=snapshot date=2026-12-03 sent_at=2026-12-03T00:13:41+05:30 apps=3 websites=0 app_seconds=818 warnings=0 first_app=Instagram=470
+Format: 1
+Kind: Snapshot
+Date: 2026-12-03
+Sent: 2026-12-03T00:13:41+05:30
+App: Instagram = 470
+App: Shortcuts = 336
+App: EyeReliefUI = 12
+----
+# Headers only: 00:05 before any use. Valid, empty lists.
+expect: ok kind=snapshot date=2026-12-03 apps=0 websites=0 warnings=0
+Format: 1
+Kind: snapshot
+Date: 2026-12-03
+Sent: 2026-12-03T00:05:00+05:30
+----
+# Name containing " = ": the name ends at the LAST " = ".
+expect: ok apps=1 first_app="A = B=30"
+Format: 1
+Kind: snapshot
+Date: 2026-12-03
+Sent: 2026-12-03T10:00:00+05:30
+App: A = B = 30
+----
+# Old Shortcut rendering: grouping commas and decimals are rounded.
+expect: ok apps=3 app.0=Reddit=7225 app.1=Long=86400 app.2=Tiny=0 warnings=0
+Format: 1
+Kind: snapshot
+Date: 2026-12-03
+Sent: 2026-12-03T10:00:00+05:30
+App: Reddit = 7,224.582
+App: Long = 86,400
+App: Tiny = 0.4
+----
+# Ambiguous or impossible durations: the line is dropped with a warning,
+# the rest of the snapshot still goes through.
+expect: ok apps=1 warnings=4 first_app=Good=10
+Format: 1
+Kind: snapshot
+Date: 2026-12-03
+Sent: 2026-12-03T10:00:00+05:30
+App: Good = 10
+App: European = 7.224,582
+App: TooLong = 86401
+App: Negative = -5
+App: Words = 40m
+----
+# Unknown line types and empty names are warnings, not rejects.
+expect: ok apps=1 warnings=2
+Format: 1
+Kind: snapshot
+Date: 2026-12-03
+Sent: 2026-12-03T10:00:00+05:30
+App: Fine = 1
+Notification: Fine = 3
+App:  = 5
+----
+# Website forms: with/without scheme, www., case, path, query, port.
+expect: ok websites=5 web.0=example.com=1 web.1=example.com=2 web.2=shop.example.co.in=3 web.3=example.org=4 web.4=example.net=5 warnings=1
+Format: 1
+Kind: snapshot
+Date: 2026-12-03
+Sent: 2026-12-03T10:00:00+05:30
+Web: https://www.Example.com/watch?v=1 = 1
+Web: example.com = 2
+Web: http://SHOP.example.co.in:8443/a/b = 3
+Web: www.example.org = 4
+Web: http://example.net. = 5
+Web: not a domain = 6
+----
+# "+0530" offset is normalised; fractional seconds kept; UTC "Z" allowed.
+expect: ok sent_at=2026-12-03T10:00:00+05:30
+Format: 1
+Kind: snapshot
+Date: 2026-12-03
+Sent: 2026-12-03T10:00:00+0530
+----
+expect: ok sent_at=2026-12-03T04:30:00.250Z
+Format: 1
+Kind: snapshot
+Date: 2026-12-03
+Sent: 2026-12-03T04:30:00.250Z
+----
+# Blank lines and stray spaces are harmless (CRLF is normalised the same way).
+expect: ok kind=final apps=1 first_app=Reddit=5
+  Format: 1
+Kind:   FINAL
+
+Date: 2026-12-02
+Sent: 2026-12-03T06:00:00+05:30
+   App: Reddit = 5
+----
+# ---- rejects: the header is wrong, nothing is postable ----
+expect: reject reason="needs a time-zone offset"
+Format: 1
+Kind: snapshot
+Date: 2026-12-03
+Sent: 2026-12-03T10:00:00
+App: Reddit = 5
+----
+expect: reject reason="bad Date"
+Format: 1
+Kind: snapshot
+Date: 2026-11-31
+Sent: 2026-12-01T10:00:00+05:30
+----
+expect: reject reason="bad Date"
+Format: 1
+Kind: snapshot
+Date: 03-12-2026
+Sent: 2026-12-03T10:00:00+05:30
+----
+expect: reject reason="bad Kind"
+Format: 1
+Kind: weekly
+Date: 2026-12-03
+Sent: 2026-12-03T10:00:00+05:30
+----
+expect: reject reason="unsupported Format"
+Format: 2
+Kind: snapshot
+Date: 2026-12-03
+Sent: 2026-12-03T10:00:00+05:30
+----
+expect: reject reason="missing header"
+Format: 1
+Kind: snapshot
+Sent: 2026-12-03T10:00:00+05:30
+App: Reddit = 5
+----
+expect: reject reason="duplicate header"
+Format: 1
+Kind: snapshot
+Kind: final
+Date: 2026-12-03
+Sent: 2026-12-03T10:00:00+05:30
+----
+# The Worker smoke test's row, if n8n pulls it before the ack.
+expect: reject reason="no headers"
+SMOKE-TEST 2026-12-02T16:54:14Z
+----
+# Headers must come first: an entry before the headers means no headers.
+expect: reject reason="no headers"
+App: Reddit = 5
+Format: 1
+Kind: snapshot
+Date: 2026-12-03
+Sent: 2026-12-03T10:00:00+05:30
+----
+expect: reject reason="empty body"
+
