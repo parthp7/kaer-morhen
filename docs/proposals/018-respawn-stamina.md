@@ -343,3 +343,9 @@ hours, plus nightly sleep summaries. Not in it: weight, VO₂ max, mindful
 minutes, workouts (not selected in Marrow or no recent data). Screen Time
 unaffected (n8n `success`, 13 snapshots). Old images `…-a6ad95a` and
 `…-cfdfa7b` removed by the user; only `…-d39e4ff` remains.
+
+**2026-12-04 — 69d6bdd (UI only).** Body page browses Apple Health day by day (`#/body/day/YYYY-MM-DD`); the first Marrow sync ended on 3 Dec and the page only showed today. No env, port, schema or volume change. Smoke-tested by sidequests under `cap_drop: ALL` (401 without token, Marrow post applied, a GET-only copy of the 83 live events renders 2 Dec with 0 page errors). Same ship + `up -d` routine; remove `…-d39e4ff` after verification.
+
+**2026-12-04 — 69d6bdd verified live** (healthy, compose == repo, 401, Screen Time n8n `success`); `…-d39e4ff` removed. **e1e835d (app only; sidequests main — replaces the never-deployed branch build d559981):** Body goals per stage, a Body strip on Today, phone tab bar Today/Focus/+/Body/More; mid-week goals show "Starts Monday". No env, port, schema or volume change. Smoke-tested by sidequests under `cap_drop: ALL` with a copy of the 137 live events (401 without token, healthIngest on, no page errors).
+
+**2026-12-04 — e1e835d verified live** (healthy, only respawn image left, compose == repo, health ingest 401 without token, PWA 200, Screen Time n8n `success`). **Phase E:** respawn added to the iPhone home screen by the user (offline check not reported yet).
