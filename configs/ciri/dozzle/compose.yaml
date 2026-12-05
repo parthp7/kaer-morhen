@@ -1,0 +1,56 @@
+# dozzle — live container logs + basic stats in the browser, read-only.
+#
+# Dozzle never touches the Docker socket itself: it talks to a GET-only socket
+# proxy over the stack's private network. Container actions and the in-browser
+# shell are off. Even if both were switched on, the proxy refuses every POST.
+#
+# Lab conventions: pinned tags (checked 2026-12-06), container_name everywhere,
+# restart: unless-stopped, TZ=Asia/Kolkata, dedicated bridge network. No .env:
+# the only credential is the bcrypt hash in data/users.yml (chmod 600, VM only).
+
+services:
+  # ---- Docker API, GET-only, never published ------------------------------
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:3.4.7
+    container_name: dozzle-socket-proxy
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /run
+    environment:
+      TZ: Asia/Kolkata
+      CONTAINERS: "1"     # list/inspect, /logs and /stats: everything Dozzle reads
+      INFO: "1"           # /info: host name, CPU/mem totals for the host header
+      EVENTS: "1"         # (the image default) start/stop/die events so the list updates live
+      POST: "0"           # anything but GET is 403
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - dozzle_net
+
+  # ---- The log viewer ------------------------------------------------------
+  dozzle:
+    image: amir20/dozzle:v11.6.1
+    container_name: dozzle
+    restart: unless-stopped
+    depends_on:
+      - socket-proxy
+    ports:
+      - "8888:8080"       # LAN, for Caddy (logs.kaermorhen.fyi); Dozzle's own login applies
+    environment:
+      TZ: Asia/Kolkata
+      DOZZLE_REMOTE_HOST: tcp://socket-proxy:2375|ciri
+      DOZZLE_HOSTNAME: ciri
+      DOZZLE_AUTH_PROVIDER: simple   # users from /data/users.yml
+      DOZZLE_AUTH_TTL: 48h           # stay logged in for two days, not just the browser session
+      DOZZLE_ENABLE_ACTIONS: "false" # no start/stop/restart buttons (the default, stated on purpose)
+      DOZZLE_ENABLE_SHELL: "false"   # no exec into containers (the default, stated on purpose)
+      DOZZLE_NO_ANALYTICS: "true"
+    volumes:
+      - ./data:/data      # users.yml + per-user UI settings
+    networks:
+      - dozzle_net
+
+networks:
+  dozzle_net:
+    driver: bridge

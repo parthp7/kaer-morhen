@@ -141,6 +141,13 @@
 		reverse_proxy <LAN_PREFIX>.150:3011
 	}
 
+	@logs host logs.kaermorhen.fyi
+	handle @logs {
+		# Dozzle (configs/ciri/dozzle). Live logs stream over SSE/WebSocket;
+		# Caddy flushes and upgrades those without extra config.
+		reverse_proxy <LAN_PREFIX>.150:8888
+	}
+
 	# ---- AI -----------------------------------------------------------------
 
 	@chat host chat.kaermorhen.fyi
