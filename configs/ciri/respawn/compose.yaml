@@ -6,14 +6,9 @@
 # `docker save | ssh lab-ciri 'docker load'` — it is in no registry, so
 # pull_policy: never makes a missing tag fail loudly instead of trying a pull.
 #
-# `:latest` ON PURPOSE (user decision 2026-12-04) — a deliberate exception to
-# the lab's pin-version-tags rule: sidequests ships several app-only builds a
-# day, and pinning meant a repo edit + scp per build. Upgrade = load the new
-# build (dated tag AND latest), `up -d`; compose sees `latest` now names a
-# different image and recreates the container. This file no longer changes
-# per release. Which build runs: `docker images sidequests/respawn` — the
-# dated tag sharing latest's IMAGE ID. Rollback: retag an older dated image
-# as latest, `up -d` (README → Upgrade).
+# `:latest` on purpose: a deliberate exception to the pin-version rule for
+# this frequently rebuilt local image (proposal 018 §10). Ship each build with
+# its dated tag too; upgrade and rollback steps: README → Upgrade.
 #
 # NO LOGIN. Anyone who reaches :8082 on the LAN or the tailnet can read and
 # write — and the published host port bypasses Caddy. Accepted trade-off
@@ -22,7 +17,6 @@
 
 services:
   respawn:
-    # Release history lives in proposal 018 (§10 onwards), not here.
     image: sidequests/respawn:latest
     pull_policy: never
     container_name: respawn
@@ -44,20 +38,14 @@ services:
       # as a Header Auth credential). Required here so a missing .env fails at
       # `up` instead of silently turning ingest off (respawn answers 404).
       SCREENTIME_INGEST_TOKEN: ${SCREENTIME_INGEST_TOKEN:?set in .env}
-      # Bearer token for POST /api/ingest/health — the Marrow app on the
-      # iPhone posts straight here (via Caddy, LAN/tailnet), not via n8n or
-      # the Cloudflare inbox. Separate from the Screen Time token so each
-      # rotates alone. Optional: empty or < 32 chars = health ingest off (404).
+      # Bearer token for POST /api/ingest/health (the Marrow app posts here
+      # directly). Optional: empty or < 32 chars = endpoint off (404).
       HEALTH_INGEST_TOKEN: ${HEALTH_INGEST_TOKEN:-}
       # Optional: Steam playtime -> game sessions. Empty = feature off.
       STEAM_API_KEY: ${STEAM_API_KEY:-}
       STEAM_ID: ${STEAM_ID:-}
-      # Optional: Jellyfin watch history (from 2026.12.05-4d6c96e). GET-only
-      # poll every 20 min (Users, Items); never writes to Jellyfin. All three
-      # must be set or the sync stays off. By host IP, no shared network —
-      # same choice as Maintainerr (proposal 016); verified reachable from
-      # this container 2026-12-05. NB: Jellyfin API keys are admin-scoped
-      # (they can't be limited), so this key is as powerful as an admin login.
+      # Optional: Jellyfin watch history, GET-only, by host IP (as Maintainerr).
+      # All three or off. Jellyfin API keys are admin-scoped.
       JELLYFIN_URL: ${JELLYFIN_URL:-}
       JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
       JELLYFIN_USER: ${JELLYFIN_USER:-}

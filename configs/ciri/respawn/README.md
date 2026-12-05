@@ -13,6 +13,7 @@ local-built image. Design, decisions and runbook:
 | Networks | `default` + external `n8n_n8n_net` (n8n posts to `http://respawn:8080/api/ingest/screentime`) |
 | Secrets | `.env` (chmod 600): `SCREENTIME_INGEST_TOKEN` (required), `HEALTH_INGEST_TOKEN`, `STEAM_API_KEY` / `STEAM_ID`, `JELLYFIN_URL` / `JELLYFIN_API_KEY` / `JELLYFIN_USER` (optional) |
 | Outbound | Steam Web API (HTTPS) if configured; Jellyfin at `http://<LAN_PREFIX>.150:8096` (host IP, GET-only, every 20 min) if configured. The Jellyfin API key is admin-scoped |
+| Log lines | `respawn: health ingest {…}` · `respawn: jellyfin sync …` / `jellyfin sync failed: <reason>` |
 | Ingest | `POST /api/ingest/screentime` ← n8n ([proposal 017](../../../docs/proposals/017-screentime-ingest.md)) · `POST /api/ingest/health` ← the free **Marrow** app on the iPhone, direct via `https://respawn.kaermorhen.fyi` (018 §10). Each has its own bearer token; unset/short = that endpoint 404s |
 | Auth | **none** — LAN + tailnet only; the published port bypasses Caddy |
 
@@ -38,8 +39,8 @@ docker compose up -d`. **Prune** old dated tags now and then:
 `docker image rm sidequests/respawn:<OLD_TAG>` — never the one sharing
 latest's ID.
 
-Shipping only `latest` works too, but then ciri cannot tell builds apart and
-the previous image goes dangling (no rollback) — always ship the dated tag.
+Always ship the dated tag with `latest`, or ciri can't tell builds apart and
+the previous image is lost as a rollback.
 
 ## Gotchas
 
