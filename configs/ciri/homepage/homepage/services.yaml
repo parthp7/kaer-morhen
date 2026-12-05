@@ -211,6 +211,16 @@
               type: seerr            # `jellyseerr`/`overseerr` are aliases of this now
               url: http://{{HOMEPAGE_VAR_LAN_PREFIX}}.150:5055
               key: "{{HOMEPAGE_VAR_SEERR_KEY}}"
+        - Maintainerr:
+            icon: maintainerr.png
+            href: https://maintainerr.kaermorhen.fyi
+            description: library cleanup — "Leaving Soon" collections
+            server: ciri
+            container: maintainerr
+            widget:
+              type: maintainerr
+              url: http://{{HOMEPAGE_VAR_LAN_PREFIX}}.150:6246
+              fields: ["itemsHandled", "moviesHandled", "seasonsHandled", "reclaimable"]
 
     # Reading (proposal 011) — deliberately its own group, not folded into Media.
     # Manga and books are separate stacks with separate servers; the dashboard
@@ -304,6 +314,36 @@
             href: https://obsidian.kaermorhen.fyi
             server: ciri
             container: obsidian-couchdb
+        - Vaultwarden:
+            icon: vaultwarden.png
+            href: https://vault.kaermorhen.fyi
+            description: password manager
+            server: ciri
+            container: vaultwarden
+        - n8n:
+            icon: n8n.png
+            href: https://n8n.kaermorhen.fyi
+            description: workflows — HDFC SMS → Sure, Screen Time → respawn
+            server: ciri
+            container: n8n
+        - respawn:
+            icon: mdi-calendar-check
+            href: https://respawn.kaermorhen.fyi
+            description: habit tracker (Screen Time, Health, Jellyfin)
+            server: ciri
+            container: respawn
+        - Stirling-PDF:
+            icon: stirling-pdf.png
+            href: https://pdf.kaermorhen.fyi
+            description: shrink / edit PDFs for upload forms
+            server: ciri
+            container: stirling-pdf
+        - Mazanoke:
+            icon: mazanoke.png
+            href: https://img.kaermorhen.fyi
+            description: image compression, runs in the browser
+            server: ciri
+            container: mazanoke
 
     - Lab tools:
         - Pulse:
@@ -322,3 +362,20 @@
             description: script runner
             server: ciri
             container: olivetin
+        - Lab dashboard:
+            icon: mdi-view-dashboard-variant
+            href: https://dash.kaermorhen.fyi
+            description: custom dashboard (proposal 014)
+            server: ciri
+            container: dash-web
+        - Dozzle:
+            icon: dozzle.png
+            href: https://logs.kaermorhen.fyi
+            description: live container logs, read-only
+            server: ciri
+            container: dozzle
+        - nebula-sync:
+            icon: mdi-sync
+            description: hourly Pi-hole sync, pihole-1 → pihole-2
+            server: ciri
+            container: nebula-sync
