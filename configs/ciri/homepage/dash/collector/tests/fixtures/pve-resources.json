@@ -1,0 +1,32 @@
+{
+  "data": [
+    {
+      "type": "lxc",
+      "vmid": 101,
+      "name": "pihole-1",
+      "status": "running",
+      "node": "geralt"
+    },
+    {
+      "type": "lxc",
+      "vmid": 103,
+      "name": "tailscale-2",
+      "status": "running",
+      "node": "geralt"
+    },
+    {
+      "type": "lxc",
+      "vmid": 104,
+      "name": "uptime-kuma",
+      "status": "running",
+      "node": "geralt"
+    },
+    {
+      "type": "qemu",
+      "vmid": 150,
+      "name": "ciri",
+      "status": "running",
+      "node": "geralt"
+    }
+  ]
+}

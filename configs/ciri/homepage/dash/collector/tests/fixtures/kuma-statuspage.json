@@ -1,0 +1,33 @@
+{
+  "publicGroupList": [
+    {
+      "name": "Services",
+      "monitorList": [
+        {
+          "id": 25,
+          "name": "monitor-25"
+        },
+        {
+          "id": 29,
+          "name": "monitor-29"
+        },
+        {
+          "id": 7,
+          "name": "monitor-7"
+        },
+        {
+          "id": 35,
+          "name": "monitor-35"
+        },
+        {
+          "id": 13,
+          "name": "monitor-13"
+        },
+        {
+          "id": 19,
+          "name": "monitor-19"
+        }
+      ]
+    }
+  ]
+}

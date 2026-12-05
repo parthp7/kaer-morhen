@@ -1,0 +1,61 @@
+{
+  "_comment": "Services catalogue for the dashboard (proposal 014). Static on purpose: the page still links everywhere when the collector is down. `container` = exact `docker ps` name on ciri (status dot); `href` = the Caddy name (no LAN addresses here — this file is public to anyone past the login). Phase 4 adds one key metric per app.",
+  "groups": [
+    {
+      "name": "Media",
+      "items": [
+        { "name": "Jellyfin", "mono": "Jf", "desc": "streaming", "href": "https://jellyfin.kaermorhen.fyi", "container": "jellyfin" },
+        { "name": "qBittorrent", "mono": "qB", "desc": "behind gluetun", "href": "https://qbit.kaermorhen.fyi", "container": "qbittorrent" },
+        { "name": "Radarr", "mono": "Ra", "desc": "movies", "href": "https://radarr.kaermorhen.fyi", "container": "radarr" },
+        { "name": "Sonarr", "mono": "So", "desc": "series", "href": "https://sonarr.kaermorhen.fyi", "container": "sonarr" },
+        { "name": "Prowlarr", "mono": "Pr", "desc": "indexers", "href": "https://prowlarr.kaermorhen.fyi", "container": "prowlarr" },
+        { "name": "Bazarr", "mono": "Bz", "desc": "subtitles", "href": "https://bazarr.kaermorhen.fyi", "container": "bazarr" },
+        { "name": "Seerr", "mono": "Se", "desc": "requests", "href": "https://requests.kaermorhen.fyi", "container": "seerr" },
+        { "name": "Maintainerr", "mono": "Mt", "desc": "library cleanup", "href": "https://maintainerr.kaermorhen.fyi", "container": "maintainerr" },
+        { "name": "Gluetun", "mono": "Gl", "desc": "VPN egress + kill-switch", "container": "gluetun" }
+      ]
+    },
+    {
+      "name": "Reading",
+      "items": [
+        { "name": "Komga", "mono": "Ko", "desc": "manga library + reader", "href": "https://manga.kaermorhen.fyi", "container": "komga" },
+        { "name": "Kavita", "mono": "Ka", "desc": "EPUB library + reader", "href": "https://books.kaermorhen.fyi", "container": "kavita" },
+        { "name": "Suwayomi", "mono": "Sw", "desc": "manga acquisition, own VPN", "href": "https://sources.kaermorhen.fyi", "container": "suwayomi" },
+        { "name": "Manga VPN", "mono": "Mv", "desc": "Secure Core tunnel", "container": "manga-gluetun" }
+      ]
+    },
+    {
+      "name": "Apps",
+      "items": [
+        { "name": "Immich", "mono": "Im", "desc": "photos", "href": "https://immich.kaermorhen.fyi", "container": "immich" },
+        { "name": "Paperless", "mono": "Pa", "desc": "documents", "href": "https://paperless.kaermorhen.fyi", "container": "paperless" },
+        { "name": "Vaultwarden", "mono": "Vw", "desc": "passwords", "href": "https://vault.kaermorhen.fyi", "container": "vaultwarden" },
+        { "name": "Open WebUI", "mono": "Ow", "desc": "local AI chat", "href": "https://chat.kaermorhen.fyi", "container": "open-webui" },
+        { "name": "Ollama", "mono": "Ol", "desc": "local models", "href": "https://ollama.kaermorhen.fyi", "container": "ollama" },
+        { "name": "SearXNG", "mono": "Sx", "desc": "internal search, no LAN port", "container": "searxng" },
+        { "name": "memos", "mono": "Me", "desc": "notes", "href": "https://memos.kaermorhen.fyi", "container": "memos" },
+        { "name": "Sure", "mono": "Su", "desc": "finance", "href": "https://sure.kaermorhen.fyi", "container": "sure" },
+        { "name": "Obsidian sync", "mono": "Ob", "desc": "CouchDB", "href": "https://obsidian.kaermorhen.fyi", "container": "obsidian-couchdb" },
+        { "name": "n8n", "mono": "n8", "desc": "automation · bank alerts", "href": "https://n8n.kaermorhen.fyi", "container": "n8n" },
+        { "name": "respawn", "mono": "Rs", "desc": "habit tracker", "href": "https://respawn.kaermorhen.fyi", "container": "respawn" },
+        { "name": "Stirling-PDF", "mono": "PD", "desc": "PDF tools", "href": "https://pdf.kaermorhen.fyi", "container": "stirling-pdf" },
+        { "name": "Mazanoke", "mono": "Mz", "desc": "image compression", "href": "https://img.kaermorhen.fyi", "container": "mazanoke" }
+      ]
+    },
+    {
+      "name": "Lab tools",
+      "items": [
+        { "name": "Uptime Kuma", "mono": "Uk", "desc": "service checks, LXC 104", "href": "https://kuma.kaermorhen.fyi" },
+        { "name": "Beszel", "mono": "Bs", "desc": "metrics + alerts, LXC 204", "href": "https://beszel.kaermorhen.fyi" },
+        { "name": "Pulse", "mono": "Pu", "desc": "per-guest Proxmox view, LXC 205", "href": "https://pulse.kaermorhen.fyi" },
+        { "name": "PBS", "mono": "PB", "desc": "backups, LXC 200", "href": "https://pbs.kaermorhen.fyi" },
+        { "name": "OliveTin", "mono": "Ot", "desc": "script runner", "href": "https://olivetin.kaermorhen.fyi", "container": "olivetin" },
+        { "name": "Dozzle", "mono": "Dz", "desc": "live container logs, read-only", "href": "https://logs.kaermorhen.fyi", "container": "dozzle" },
+        { "name": "nebula-sync", "mono": "Ns", "desc": "hourly Pi-hole sync 1 → 2", "container": "nebula-sync" },
+        { "name": "Pi-hole 1", "mono": "P1", "desc": "primary DNS, LXC 101", "href": "https://pihole-1.kaermorhen.fyi" },
+        { "name": "Pi-hole 2", "mono": "P2", "desc": "synced replica, LXC 201", "href": "https://pihole-2.kaermorhen.fyi" },
+        { "name": "Homepage", "mono": "Hp", "desc": "previous dashboard, until cutover", "href": "https://home.kaermorhen.fyi", "container": "homepage" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "queries": {
+    "total": 67968,
+    "blocked": 4794,
+    "percent_blocked": 7.053318977355957
+  },
+  "gravity": {
+    "domains_being_blocked": 76105
+  }
+}

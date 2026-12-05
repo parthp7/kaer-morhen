@@ -31,10 +31,11 @@ at later: see "Follow-ups" in
 - `homepage/` — `settings.yaml`, `docker.yaml`, `widgets.yaml`, `services.yaml`,
   `bookmarks.yaml`. Secrets enter via `{{HOMEPAGE_VAR_*}}` from `.env`; addresses
   via `{{HOMEPAGE_VAR_LAN_PREFIX}}`, so these files carry no real values.
-  Homepage also writes four empty stubs of its own on first run
-  (`custom.css`, `custom.js`, `kubernetes.yaml`, `proxmox.yaml` — the last one
+  Homepage also writes empty stubs of its own on first run
+  (`custom.js`, `kubernetes.yaml`, `proxmox.yaml` — the last one
   is a commented sample, *not* where our Proxmox tokens live); they are
   deliberately untracked
+- `homepage/custom.css` — the theme (tracked since 2026-11-17, see below)
 - the two PVE tiles need **two different tokens**
   (`PVE_HOMEPAGE_TOKEN`, `PVE_HOMEPAGE_TOKEN_YENNEFER`) because geralt and
   yennefer are standalone nodes, not a cluster
@@ -47,6 +48,101 @@ at later: see "Follow-ups" in
 - `olivetin/ssh/config.example` — host aliases; the live `config`, `id_ed25519*`
   and `known_hosts` are git-ignored and must never be committed
 - host side: the dispatcher and collectors live in [`scripts/ops/`](../../../scripts/ops/)
+
+## Theme & page layout
+
+Two modes on Homepage's own light/dark toggle (the floating pill, bottom-right,
+next to refresh and sign-out). **Graphite** is dark and the default.
+**Daylight** is a warm light theme with no pure white anywhere. Each browser
+remembers its own choice in localStorage. The mockup the theme was chosen
+from is the "Homepage theme options" artifact (2026-11-17).
+
+- `settings.yaml` has **no `theme:` key on purpose**: setting one hides the
+  toggle. `color: slate` stays fixed only to hide the palette picker, because
+  `custom.css` overrides the colours anyway.
+- `custom.css` re-maps Homepage's `--color-50…900` scale per mode
+  (`html.dark` / `html:not(.dark)`) and restyles cards, blocks, status dots and
+  section headers with a few `--k-*` tokens. Selectors were checked against
+  v2.7.0 source. **On a Homepage bump, open the page in both modes**: a renamed
+  class fails silently and falls back to the stock look.
+- `custom.css` is served **without auth** (it styles the login page), so keep
+  addresses and anything sensitive out of it. It loads Space Grotesk and
+  JetBrains Mono from Google Fonts; offline, it falls back to Manrope and the
+  system monospace font.
+- The page has three sections, in `settings.yaml` `layout:` order:
+  **Performance** (PVE nodes, PBS, media share), **Health** (Kuma, updates,
+  Pi-hole, qBit move), then **Services** (nested groups Media / Reading /
+  Apps / Lab tools, drawn as cards with one row per app). ciri's own
+  CPU/RAM/disks stay in the header `resources` widgets.
+- Threshold colours come from `highlight:` blocks in `services.yaml`: node
+  CPU ≥70/85 %, node memory ≥80/90 %, PBS datastore ≥75/90 % or any failed
+  task, Kuma down ≥1. `customapi` tiles (media share, updates, qBit move)
+  can't highlight.
+- Responsive: Homepage drops to one column under 768 px. On phones the
+  header widgets pair up two per row, and the controls pill stays reachable
+  without scrolling to the footer.
+
+## Custom dashboard collector (proposal 014, phase 2)
+
+`dash/collector/` holds the collector for the custom dashboard that will
+replace Homepage's UI at `dash.kaermorhen.fyi`. Design and pre-flight are in
+[proposal 014](../../../docs/proposals/014-custom-lab-dashboard.md). It runs as
+the `dash-collector` service in this stack.
+
+- **What it does:** it calls every source on the server side (PVE ×2, ciri's
+  own `/proc` and disks, PBS, Kuma, Pi-hole, Docker through the socket proxy,
+  and OliveTin's three `results/*.json`). It writes
+  `results/dash/{perf,health}.json` atomically. A failing source keeps its last
+  good values, with `ok: false` and a one-line `error` beside them.
+- **Keys:** it reuses Homepage's read-only keys; no new tokens. PVE is verified
+  against each node's root CA (`dash/certs/{geralt,yennefer}-ca.pem`, git-ignored:
+  public but host-specific, so **copy them again after a node rebuild**). PBS is pinned by
+  `PBS_CERT_SHA256` because its certificate has no IP in the SAN.
+- **Code:** Python, standard library only. Each app's raw response becomes our
+  own fixed format through one normaliser per source (`dash/sources.py`).
+- **Tests** run on the Mac with no network:
+  `cd dash/collector && python3 -m unittest discover -s tests -v`. Fixtures in
+  `tests/fixtures/` are real responses, trimmed and sanitised (no IPs, IDs or
+  user names). **When an app changes its API:** record the new response as a
+  fixture, make the test fail, fix the normaliser, run the tests again.
+- **Live check** (read-only, part of the weekly pass):
+  `docker compose exec dash-collector python -m dash check`. It prints one line
+  per source and exits 1 if any source fails.
+- **Upgrade:** bump `FROM` in `dash/collector/Dockerfile`, then
+  `docker compose build --pull dash-collector && docker compose up -d dash-collector`,
+  then run the check.
+
+## Custom dashboard page (proposal 014, phase 3)
+
+`dash/web/` is the page at **`dash.kaermorhen.fyi`** (the permanent name), served
+by the `dash-web` container on `:3011`.
+
+- **No build step.** The page is `index.html`, `app.css` and `app.js` (plain
+  JS), plus `theme.js` and `services.json`. Fonts (Inter, Space Grotesk,
+  JetBrains Mono, Latin subset, OFL; licences beside them) are self-hosted in
+  `fonts/`, so there are no external requests.
+- **Data:** the page fetches `data/perf.json` and `data/health.json` (the
+  collector's output, mounted read-only) every 15 s and when the tab regains
+  focus. Each card compares `updated` with `stale_after`: stale data is greyed
+  with an amber "stale · updated N min ago", an errored source shows its last
+  values plus the error in red, and a fetch failure shows a banner.
+- **`services.json`** is the static app catalogue: group, name, 2-letter tile,
+  description, Caddy `href`, and `container` (for the status dot). It holds no
+  LAN addresses; every app is linked by its `*.kaermorhen.fyi` name. Edit it to
+  add or move an app (no restart; the page reloads it).
+- **Modes:** Graphite (dark) and Daylight (warm light), toggled by the
+  button in the header. On phones the toggle floats bottom-right. The choice is
+  stored per browser; on first visit the page follows the OS setting.
+- **Login:** basic auth in the container (`DASH_BASIC_AUTH`, bcrypt, **single-quoted**
+  in `.env`), so the bare port is gated too. It lasts for the browser session.
+  `/health` stays open for Kuma.
+- **`dash/sws.toml`:** caching is off (`no-cache`, so a deploy shows on the
+  next load) and a strict content security policy only allows same-origin
+  scripts, styles and fonts, with no inline code. `theme.js` is a separate file
+  for that reason.
+- **Release:** bump `?v=` in `index.html` when `app.js` or `app.css`
+  change. It isn't strictly needed with `no-cache`, but it protects against any
+  cache in between.
 
 ## Layout & ownership (in the VM)
 

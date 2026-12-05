@@ -15,6 +15,11 @@ configs/ciri/homepage/olivetin/ssh/*
 .env
 **/.env
 
+# custom dashboard (proposal 014): the PVE root CAs are public but host-specific
+# (they change when a node is rebuilt) — copied onto ciri, never committed.
+configs/ciri/homepage/dash/certs/
+__pycache__/
+
 # n8n stack (proposal 010): unredacted real bank SMS used to test the parser.
 # The redacted fixtures/hdfc-sms.txt stays tracked.
 configs/ciri/n8n/parser/fixtures/private/

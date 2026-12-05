@@ -1,0 +1,58 @@
+{
+  "data": [
+    {
+      "worker_type": "garbage_collection",
+      "status": "OK",
+      "starttime": 1794853800,
+      "endtime": 1794854313
+    },
+    {
+      "worker_type": "prunejob",
+      "status": "OK",
+      "starttime": 1794853800,
+      "endtime": 1794853800
+    },
+    {
+      "worker_type": "logrotate",
+      "status": "OK",
+      "starttime": 1794853800,
+      "endtime": 1794853800
+    },
+    {
+      "worker_type": "backup",
+      "status": "OK",
+      "starttime": 1794852221,
+      "endtime": 1794852239
+    },
+    {
+      "worker_type": "backup",
+      "status": "OK",
+      "starttime": 1794852207,
+      "endtime": 1794852219
+    },
+    {
+      "worker_type": "backup",
+      "status": "OK",
+      "starttime": 1794852192,
+      "endtime": 1794852205
+    },
+    {
+      "worker_type": "backup",
+      "status": "OK",
+      "starttime": 1794852177,
+      "endtime": 1794852191
+    },
+    {
+      "worker_type": "backup",
+      "status": "OK",
+      "starttime": 1794852159,
+      "endtime": 1794852176
+    },
+    {
+      "worker_type": "backup",
+      "status": "OK",
+      "starttime": 1794852140,
+      "endtime": 1794852158
+    }
+  ]
+}

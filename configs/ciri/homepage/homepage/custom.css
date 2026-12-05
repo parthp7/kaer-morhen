@@ -1,0 +1,317 @@
+/* ==========================================================================
+   kaer morhen — Homepage theme (UI overhaul, 2026-11-17)
+
+   Two modes, switched by Homepage's own light/dark toggle (bottom-right pill):
+     Graphite  — html.dark       neutral near-black, violet accent (default)
+     Daylight  — html:not(.dark) warm paper, sand cards, same violet accent
+
+   How it works: Homepage paints everything from --color-50…900 (RGB triplets,
+   set by the `.theme-<color>` class on <html>). We override that scale per
+   mode, plus a small set of --k-* tokens for the parts we restyle directly.
+   This file is unlayered, so it wins over Tailwind's layered utilities without
+   !important.
+
+   Selectors were checked against gethomepage/homepage v2.7.0 source. On an
+   image bump, re-check: .services-group/.subgroup, .service-card,
+   .service-block[data-highlight-level], .docker-status, .site-monitor-status,
+   #information-widgets .widget-container, #style/#theme.
+
+   NOTE: custom.css is served WITHOUT auth (it styles the login page) — never
+   put hostnames, IPs or anything sensitive in here.
+   ========================================================================== */
+
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap");
+
+/* ---------- tokens ------------------------------------------------------ */
+
+:root {
+  --k-head: "Space Grotesk", Manrope, "Manrope-Fallback", Arial, sans-serif;
+  --k-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --k-radius: 10px;
+  --k-radius-sm: 6px;
+}
+
+/* Graphite (dark) */
+html.dark {
+  --color-50: 244 244 245;
+  --color-100: 237 237 239;
+  --color-200: 228 228 231;   /* primary text */
+  --color-300: 157 157 166;   /* secondary text (descriptions) */
+  --color-400: 120 120 130;
+  --color-500: 90 90 100;
+  --color-600: 52 52 58;
+  --color-700: 38 38 42;
+  --color-800: 14 14 16;      /* page background */
+  --color-900: 8 8 10;
+  --color-logo-start: 180 156 255;
+  --color-logo-stop: 120 100 200;
+
+  --k-surface: 22 22 24;
+  --k-raised: 32 32 36;
+  --k-border: 42 42 47;
+  --k-text: 237 237 239;
+  --k-muted: 157 157 166;
+  --k-accent: 180 156 255;
+  --k-good: 74 222 128;
+  --k-warn: 245 165 36;
+  --k-bad: 248 113 113;
+  --k-shadow: none;
+  --k-float-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+/* Daylight (light, warm — nothing pure white) */
+html:not(.dark) {
+  --color-50: 239 233 222;    /* page background */
+  --color-100: 248 244 236;
+  --color-200: 232 224 210;
+  --color-300: 214 204 186;
+  --color-400: 150 140 124;
+  --color-500: 101 92 80;     /* secondary text (descriptions) */
+  --color-600: 80 72 62;
+  --color-700: 45 40 34;      /* card text */
+  --color-800: 33 29 24;      /* headings */
+  --color-900: 20 17 14;
+  --color-logo-start: 99 69 196;
+  --color-logo-stop: 60 40 140;
+
+  --k-surface: 248 244 236;
+  --k-raised: 235 228 214;
+  --k-border: 221 212 195;
+  --k-text: 33 29 24;
+  --k-muted: 101 92 80;
+  --k-accent: 99 69 196;
+  --k-good: 45 122 60;
+  --k-warn: 161 85 11;
+  --k-bad: 179 38 30;
+  --k-shadow: 0 1px 2px rgb(60 45 20 / 0.06);
+  --k-float-shadow: 0 8px 24px rgb(60 45 20 / 0.18);
+}
+
+::selection { background: rgb(var(--k-accent) / 0.3); }
+
+/* ---------- header widgets (boxedWidgets) ------------------------------- */
+
+#information-widgets .widget-container {
+  background: rgb(var(--k-surface));
+  border-radius: var(--k-radius);
+  box-shadow: inset 0 0 0 1px rgb(var(--k-border)), var(--k-shadow);
+}
+
+#information-widgets .resource-value,
+#information-widgets .widget-container .text-xs {
+  font-variant-numeric: tabular-nums;
+}
+
+/* usage bars: neutral track, accent fill */
+.information-widget-resource .h-1 { background: rgb(var(--k-border)); }
+.information-widget-resource .h-1 > .h-1 { background: rgb(var(--k-accent)); }
+
+/* ---------- section headers (top-level groups) -------------------------- */
+/* Performance / Health / Services / Admin read as quiet labels with a rule,
+   so the cards carry the weight. Sub-group names are styled further down. */
+
+.service-group-name,
+.bookmark-group-name {
+  font-family: var(--k-head);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(var(--k-muted));
+}
+
+.services-group:not(.subgroup) button:has(> .service-group-name):not(.subgroup button),
+.bookmark-group button:has(> .bookmark-group-name) {
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.services-group:not(.subgroup) button:has(> .service-group-name):not(.subgroup button)::after,
+.bookmark-group button:has(> .bookmark-group-name)::after {
+  content: "";
+  order: 1;
+  flex: 1;
+  height: 1px;
+  background: rgb(var(--k-border));
+}
+
+.services-group button:has(> .service-group-name) > svg,
+.bookmark-group button:has(> .bookmark-group-name) > svg {
+  order: 2;
+  margin-left: 0;
+  color: rgb(var(--k-muted));
+}
+
+#layout-groups > .services-group:not(.subgroup),
+#layout-groups > .bookmark-group {
+  margin-bottom: 1.25rem;
+}
+
+/* ---------- service cards ---------------------------------------------- */
+
+.service-card {
+  background: rgb(var(--k-surface));
+  color: rgb(var(--k-text));
+  border-radius: var(--k-radius);
+  box-shadow: inset 0 0 0 1px rgb(var(--k-border)), var(--k-shadow);
+}
+
+.service-card:hover {
+  background: rgb(var(--k-surface));
+  box-shadow: inset 0 0 0 1px rgb(var(--k-accent) / 0.5), var(--k-shadow);
+}
+
+.service-name { font-weight: 600; }
+
+.service-description { color: rgb(var(--k-muted)); font-weight: 400; }
+
+.service-title-text,
+.service-name { min-width: 0; }
+
+/* app icons sit on a soft tile so mixed PNG/mdi icons look uniform */
+.service-icon > * {
+  padding: 4px;
+  border-radius: 8px;
+  background: rgb(var(--k-raised));
+}
+
+/* widget value blocks */
+.service-block {
+  background: rgb(var(--k-raised));
+  border-radius: var(--k-radius-sm);
+}
+
+.service-block-value {
+  font-family: var(--k-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* threshold highlights (from `highlight:` in services.yaml) in the palette */
+.service-block[data-highlight-level="good"] {
+  background: rgb(var(--k-good) / 0.14);
+  color: rgb(var(--k-good));
+}
+.service-block[data-highlight-level="warn"] {
+  background: rgb(var(--k-warn) / 0.16);
+  color: rgb(var(--k-warn));
+}
+.service-block[data-highlight-level="danger"] {
+  background: rgb(var(--k-bad) / 0.16);
+  color: rgb(var(--k-bad));
+}
+
+/* status dots (statusStyle: dot) — smaller, palette colours */
+.docker-status .rounded-full,
+.site-monitor-status .rounded-full {
+  width: 8px;
+  height: 8px;
+}
+.docker-status [class*="bg-emerald-"],
+.site-monitor-status [class*="bg-emerald-"] { background: rgb(var(--k-good)); }
+.docker-status [class*="bg-orange-"],
+.site-monitor-status [class*="bg-orange-"] { background: rgb(var(--k-warn)); }
+.docker-status [class*="bg-rose-"],
+.site-monitor-status [class*="bg-rose-"] { background: rgb(var(--k-bad)); }
+.docker-status [class*="bg-blue-"] { background: rgb(var(--k-accent)); }
+
+/* ---------- Services: sub-groups as cards, apps as rows ----------------- */
+
+.grid:has(> .subgroup) {
+  gap: 16px;
+  align-items: start;
+}
+
+.services-group.subgroup {
+  background: rgb(var(--k-surface));
+  border-radius: var(--k-radius);
+  box-shadow: inset 0 0 0 1px rgb(var(--k-border)), var(--k-shadow);
+  padding: 6px;
+  overflow: hidden;
+}
+
+.services-group.subgroup .service-group-name {
+  font-size: 0.95rem;
+  line-height: 1.25rem;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: rgb(var(--k-text));
+  padding: 8px 10px 4px;
+}
+
+.services-group.subgroup .services-list { margin-top: 4px; }
+
+.services-group.subgroup .service + .service {
+  border-top: 1px solid rgb(var(--k-border));
+}
+
+.services-group.subgroup .service-card {
+  background: transparent;
+  box-shadow: none;
+  border-radius: var(--k-radius-sm);
+  margin: 0;
+}
+
+.services-group.subgroup .service-card:hover {
+  background: rgb(var(--k-raised));
+  box-shadow: none;
+}
+
+/* one-line descriptions keep rows a steady height */
+.services-group.subgroup .service-description {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- bookmarks --------------------------------------------------- */
+
+.bookmark > a {
+  background: rgb(var(--k-surface));
+  border-radius: var(--k-radius);
+  box-shadow: inset 0 0 0 1px rgb(var(--k-border)), var(--k-shadow);
+}
+.bookmark > a:hover { box-shadow: inset 0 0 0 1px rgb(var(--k-accent) / 0.5); }
+.bookmark-icon { background: rgb(var(--k-raised)); }
+
+/* ---------- floating controls: refresh · sign out · light/dark ---------- */
+/* The footer sits at the very end of a long page; on a phone that is a lot
+   of scrolling to flip the theme. Pin the controls as a pill instead. */
+
+#style {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  width: auto;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 14px;
+  border-radius: 999px;
+  background: rgb(var(--k-surface) / 0.92);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 0 0 1px rgb(var(--k-border)), var(--k-float-shadow);
+}
+
+#style svg { color: rgb(var(--k-muted)); }
+#style svg:hover { color: rgb(var(--k-text)); }
+#theme { align-self: center; }
+#theme svg[class*="w-8"] { color: rgb(var(--k-accent)); width: 2.5rem; height: 2.5rem; }
+
+/* leave room so the pill never covers the last row of cards */
+#footer { padding-bottom: 5rem; }
+
+/* ---------- phones ------------------------------------------------------ */
+
+@media (max-width: 639px) {
+  :root { --k-radius: 12px; }
+
+  /* header widgets: two per row instead of one ragged line */
+  #information-widgets .widget-container { flex: 1 1 calc(50% - 8px); }
+
+  /* service rows: comfortable touch targets */
+  .services-group.subgroup .service-card { min-height: 52px; }
+
+  #style { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+}

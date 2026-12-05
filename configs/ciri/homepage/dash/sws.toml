@@ -1,0 +1,31 @@
+# static-web-server config for dash-web (proposal 014 §6). Checked against
+# v2.44.1 source. The login is NOT here: SERVER_BASIC_AUTH comes from .env via
+# compose, and a value set in this file would override it.
+
+[general]
+host = "0.0.0.0"
+port = 80
+root = "/public"
+log-level = "warn"
+directory-listing = false
+compression = true
+# /health answers 200 BEFORE the basic-auth check, so Kuma can watch the
+# container without holding the password (avoids the Mazanoke 401 trap).
+health = true
+# The built-in policy caches JS/CSS for a year and HTML for a day: a deploy
+# would not show until the cache expired. Off, replaced by no-cache below
+# (revalidate every load — free on the LAN, and data JSON is fetched no-store).
+cache-control-headers = false
+
+[advanced]
+
+[[advanced.headers]]
+source = "**"
+[advanced.headers.headers]
+Cache-Control = "no-cache"
+# Everything is same-origin: no CDN, no inline script or style (theme.js is a
+# file; bar widths are set through the CSSOM, which CSP does not block).
+Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+X-Content-Type-Options = "nosniff"
+Referrer-Policy = "no-referrer"
+X-Frame-Options = "DENY"
