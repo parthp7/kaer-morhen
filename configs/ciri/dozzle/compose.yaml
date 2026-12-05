@@ -19,10 +19,14 @@ services:
       - /run
     environment:
       TZ: Asia/Kolkata
-      CONTAINERS: "1"     # list/inspect, /logs and /stats: everything Dozzle reads
+      CONTAINERS: "1"     # list, inspect, /stats
+      ALLOW_LOGS: "1"     # /containers/{id}/logs. The linuxserver build denies logs unless this
+                          # is set, even with CONTAINERS=1 (unlike Tecnativa's, which Dozzle's docs assume)
+      IMAGES: "1"         # GET /images/{id}/json, for Dozzle's "image update available" check
+      SYSTEM: "1"         # GET /system/df, for Dozzle's disk usage view
       INFO: "1"           # /info: host name, CPU/mem totals for the host header
       EVENTS: "1"         # (the image default) start/stop/die events so the list updates live
-      POST: "0"           # anything but GET is 403
+      POST: "0"           # anything but GET is 403, so the flags above can only read
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:

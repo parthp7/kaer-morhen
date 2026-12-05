@@ -26,7 +26,7 @@ History over time (CPU/mem/net per container) stays in Beszel.
 | Setting | Value | Why |
 |---|---|---|
 | image | `amir20/dozzle:v11.6.1` | pinned per house policy; latest stable on 2026-12-06 |
-| Docker access | own `socket-proxy` (`CONTAINERS=1 INFO=1 EVENTS=1 POST=0`) | Dozzle never mounts the socket. Its own proxy (not Homepage's) keeps the stack self-contained, and Homepage's lacks `INFO` |
+| Docker access | own `socket-proxy` (`CONTAINERS=1 ALLOW_LOGS=1 IMAGES=1 SYSTEM=1 INFO=1 EVENTS=1 POST=0`) | Dozzle never mounts the socket. Its own proxy (not Homepage's) keeps the stack self-contained, and Homepage's lacks `INFO`. **`ALLOW_LOGS=1` is required**: the linuxserver proxy denies `/containers/{id}/logs` without it, even with `CONTAINERS=1`. Dozzle's docs assume Tecnativa's proxy, which doesn't have that rule. The first deploy missed this, so the container list loaded but every log view got a 403 (fixed 2026-12-06). `IMAGES`/`SYSTEM` stop the 403s from the image-update check and the disk-usage view. Everything stays GET-only because of `POST=0` |
 | `DOZZLE_REMOTE_HOST` | `tcp://socket-proxy:2375\|ciri` | the proxy is reached over `dozzle_net`, never published |
 | `DOZZLE_AUTH_PROVIDER` | `simple` | logs can carry tokens and URLs, so there's a login even on the LAN |
 | `DOZZLE_AUTH_TTL` | `48h` | stays logged in across browser restarts for two days |
@@ -76,6 +76,9 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8888/   # 200 or a red
 # The proxy really is GET-only: this POST must be refused (403), dozzle keeps running
 docker run --rm --network dozzle_dozzle_net alpine:3.21 \
   wget -qS -O- --post-data= http://socket-proxy:2375/containers/dozzle/restart 2>&1 | head -1
+# ...but logs are allowed: expect 200 (a 403 here means ALLOW_LOGS is missing)
+docker run --rm --network dozzle_dozzle_net alpine:3.21 \
+  wget -qS -O /dev/null 'http://socket-proxy:2375/containers/dozzle/logs?stdout=1&tail=1' 2>&1 | head -1
 ```
 
 Then log in at `http://<LAN_PREFIX>.150:8888` and check that all containers are
