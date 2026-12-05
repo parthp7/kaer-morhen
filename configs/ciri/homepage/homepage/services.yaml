@@ -118,7 +118,15 @@
         icon: pi-hole.png
         href: http://{{HOMEPAGE_VAR_LAN_PREFIX}}.201/admin
         description: LXC 201, synced replica
-        siteMonitor: http://{{HOMEPAGE_VAR_LAN_PREFIX}}.201/admin
+        # Same widget as Pi-hole 1, not a siteMonitor: Pi-hole's /admin/login
+        # sends a body on HEAD, which made every siteMonitor check log
+        # "Data after Connection: close" (2026-12-06). Same key works because
+        # both Pi-holes share one web password (nebula-sync logs in with it too).
+        widget:
+          type: pihole
+          version: 6
+          url: http://{{HOMEPAGE_VAR_LAN_PREFIX}}.201
+          key: "{{HOMEPAGE_VAR_PIHOLE_PASSWORD}}"
     - qBit move:
         icon: qbittorrent.png
         description: move-on-completion, scratch → media share
