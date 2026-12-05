@@ -401,6 +401,44 @@ plus `.env.example` + README).
 | obsidian-sync | 2026-08-05 | CouchDB 3.5.2.1 (5984) as the replication target for Obsidian Self-hosted LiveSync; Obsidian itself runs on the clients (Mac + iPhone, via `https://obsidian.kaermorhen.fyi` since 2026-09-28), and its AI comes from the `ai` stack over the LAN ([as-built](../configs/ciri/obsidian-sync/README.md)) |
 | shrink | 2026-09-02 | document size reduction for upload forms: Stirling-PDF (8081 — 8080 is qBit's) + Mazanoke (3474). Stirling's `/tmp` is a **tmpfs**, so working copies of scans never reach the zvol or the PBS job; Mazanoke compresses in the browser and holds no volumes at all ([proposal 009](proposals/009-document-shrinker.md), [as-built](../configs/ciri/shrink/README.md)) |
 | n8n | 2026-09-08 | workflow engine (n8n 2.37.10, 5678); first job is HDFC alert SMS → Sure transactions via a relay Gmail + IMAP, regex parser with a local-Ollama fallback, idempotent writes on Sure's `external_id`. Deployed, published and carrying real transactions; SMS→row measured under 1 min 30 s ([proposal 010](proposals/010-bank-alerts-to-sure.md), [stack dir](../configs/ciri/n8n/README.md)) |
+| dozzle | 2026-12-06 | live container logs + basic stats in the browser (Dozzle v11.6.1, 8888, `logs.kaermorhen.fyi`); **read-only**: own GET-only socket proxy, actions and shell off, simple login ([as-built](../configs/ciri/dozzle/README.md)) |
+
+## Docker management tools
+
+Two tools with separate jobs. Neither replaces Beszel, which keeps the
+*history* (per-container CPU/mem/net over time).
+
+| Need | Tool |
+|---|---|
+| Logs from a browser or phone, several containers at once, search | **Dozzle**: `https://logs.kaermorhen.fyi` (stack above, read-only) |
+| Quick look over ssh: logs, live stats, `docker system df`-style space view, images, volumes, networks, prune, restart | **lazydocker** on the ciri host |
+
+### lazydocker (host binary, not a container)
+
+A single static binary in `/usr/local/bin`, run as `ciri` (already in the
+`docker` group, so no sudo). Nothing runs in the background. Unlike Dozzle it
+**can change things** (restart, remove, prune), so it's for interactive use only.
+
+Install or upgrade (the user runs this on ciri; latest stable checked 2026-12-06):
+
+```bash
+V=0.25.2
+cd "$(mktemp -d)"
+curl -fsSLO "https://github.com/jesseduffield/lazydocker/releases/download/v${V}/lazydocker_${V}_Linux_x86_64.tar.gz"
+curl -fsSLO "https://github.com/jesseduffield/lazydocker/releases/download/v${V}/checksums.txt"
+grep " lazydocker_${V}_Linux_x86_64.tar.gz\$" checksums.txt | sha256sum -c -   # must print OK
+tar -xzf "lazydocker_${V}_Linux_x86_64.tar.gz" lazydocker
+sudo install -m 755 -o root -g root lazydocker /usr/local/bin/lazydocker
+lazydocker --version
+```
+
+Run it from the Mac in one go: `ssh -t lab-ciri lazydocker`.
+
+Useful views: **Containers** → `[`/`]` move between the Logs, Stats, Env,
+Config and Top tabs. **Images** shows size and unused images. `b` is the bulk
+menu (prune). After an upgrade round is signed off, prune unused images there or
+with `docker image prune -a`: the stale image set is what fills `/data`
+(45 G reclaimable on 2026-12-06), not app data.
 
 ## Next steps (not yet built)
 

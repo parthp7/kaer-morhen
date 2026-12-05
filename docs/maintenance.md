@@ -577,6 +577,8 @@ cannot name a version it never recorded.
 | manga | manga-flaresolverr | `ghcr.io/flaresolverr/flaresolverr:v3.5.2` | `ghcr.io/flaresolverr/flaresolverr:v3.5.0` | 0 |
 | manga | komga | `gotson/komga:1.29.2` | `gotson/komga:1.27.0` | 1 |
 | books | kavita | `lscr.io/linuxserver/kavita:version-v0.9.1.4` | — | 1 |
+| dozzle | dozzle | `amir20/dozzle:v11.6.1` (added 2026-12-06) | — | 1 |
+| dozzle | socket-proxy | `lscr.io/linuxserver/socket-proxy:3.4.7` (added 2026-12-06) | — | 0 |
 
 ⚠️ **Floating tags violate the pinning policy** — an incident cannot answer
 "what changed?" and a rollback has no version to name. `sure:stable` and
