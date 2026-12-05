@@ -732,7 +732,7 @@ filesystem.
   ssh lab-ciri 'cat /data/stacks/manga/compose.yaml' | diff - configs/ciri/manga/compose.yaml && echo "manga: identical"
   ssh lab-ciri 'cat /data/stacks/books/compose.yaml' | diff - configs/ciri/books/compose.yaml && echo "books: identical"
   ```
-- `configs/yennefer/proxy/Caddyfile` — the three new matcher blocks.
+- `configs/geralt/proxy/Caddyfile` — the three new matcher blocks.
 - [storage.md](../storage.md): scsi4 row in the ciri zvol table; note
   `/data/books` in the backup discussion.
 - [docker-vm.md](../docker-vm.md): `manga` and `books` rows in the Stacks

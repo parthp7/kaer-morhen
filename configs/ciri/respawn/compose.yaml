@@ -1,0 +1,65 @@
+# Stack: respawn — habit tracker + Screen Time judge (sidequests repo).
+# Design + runbook: docs/proposals/018-respawn-stamina.md
+# Mirror of ciri:/data/stacks/respawn/compose.yaml (CLAUDE.md mirror rule).
+#
+# The image is built on the Mac from sidequests and shipped with
+# `docker save | ssh lab-ciri 'docker load'` — it is in no registry, so
+# pull_policy: never makes a missing tag fail loudly instead of trying a pull.
+#
+# `:latest` on purpose: a deliberate exception to the pin-version rule for
+# this frequently rebuilt local image (proposal 018 §10). Ship each build with
+# its dated tag too; upgrade and rollback steps: README → Upgrade.
+#
+# NO LOGIN. Anyone who reaches :8082 on the LAN or the tailnet can read and
+# write — and the published host port bypasses Caddy. Accepted trade-off
+# (proposal 018 §4); never publish this through the Cloudflare Worker or any
+# tunnel.
+
+services:
+  respawn:
+    image: sidequests/respawn:latest
+    pull_policy: never
+    container_name: respawn
+    restart: unless-stopped
+    ports:
+      # 8080 on ciri is qBittorrent's, 8081 is shrink's.
+      - "8082:8080"
+    volumes:
+      # respawn.sqlite, screentime.sqlite, health.sqlite (dedup memory),
+      # Steam state — the ONLY server state.
+      # Must exist and be owned by ciri (uid 1000 = the image's `node` user)
+      # BEFORE the first `up`, or Docker creates it root-owned and the app
+      # cannot start. Covered by VM 150's nightly PBS backup (/data is scsi1).
+      - ./data:/data
+    environment:
+      # respawn draws day boundaries in this zone.
+      TZ: Asia/Kolkata
+      # Bearer token for POST /api/ingest/screentime (n8n holds the same value
+      # as a Header Auth credential). Required here so a missing .env fails at
+      # `up` instead of silently turning ingest off (respawn answers 404).
+      SCREENTIME_INGEST_TOKEN: ${SCREENTIME_INGEST_TOKEN:?set in .env}
+      # Bearer token for POST /api/ingest/health (the Marrow app posts here
+      # directly). Optional: empty or < 32 chars = endpoint off (404).
+      HEALTH_INGEST_TOKEN: ${HEALTH_INGEST_TOKEN:-}
+      # Optional: Steam playtime -> game sessions. Empty = feature off.
+      STEAM_API_KEY: ${STEAM_API_KEY:-}
+      STEAM_ID: ${STEAM_ID:-}
+      # Optional: Jellyfin watch history, GET-only, by host IP (as Maintainerr).
+      # All three or off. Jellyfin API keys are admin-scoped.
+      JELLYFIN_URL: ${JELLYFIN_URL:-}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
+      JELLYFIN_USER: ${JELLYFIN_USER:-}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - default
+      # So n8n reaches http://respawn:8080/api/ingest/screentime without a
+      # host hop. Created by the n8n stack: it must exist before this `up`.
+      - n8n
+
+networks:
+  n8n:
+    external: true
+    name: n8n_n8n_net

@@ -163,6 +163,7 @@ the four groups described after the table.
 | radarr | HTTP-Keyword | `http://<LAN_PREFIX>.150:7878/ping` → `OK` | servarr (Movies) |
 | bazarr | HTTP-Keyword | `http://<LAN_PREFIX>.150:6767/` → `Bazarr` | servarr (subtitles) |
 | seerr | HTTP-Keyword | `http://<LAN_PREFIX>.150:5055/api/v1/status` → `version` | servarr (requests); renamed from `jellyseerr` 2026-08-24 — URL and keyword unchanged, the label is cosmetic |
+| maintainerr | HTTP-Keyword | `http://<LAN_PREFIX>.150:6246/api/health/ready` → `"database":"ok"` | servarr (library cleanup), added 2026-11-18 ([proposal 016](proposals/016-maintainerr.md)). The readiness endpoint pings Maintainerr's SQLite DB, so it catches more than a bare `200` on `/`, and it is the same probe as the image's Docker healthcheck |
 | qbittorrent | HTTP | `http://<LAN_PREFIX>.150:8080/` | servarr; **doubles as gluetun liveness** — the port is published through gluetun, so it reddens if the VPN container dies |
 | flaresolverr | HTTP-Keyword | `http://<LAN_PREFIX>.150:8191/` → `FlareSolverr is ready` | servarr (Cloudflare solver) |
 | photos-backup | **Push** (86400 s → **90000 s**) | fed by `restic-photos.sh` on geralt, daily 05:00 IST | dead-man switch for the nightly restic backup ([backups](../scripts/backup/README.md)); silent from 2026-07-16, fixed 2026-07-30 — see below |
@@ -170,7 +171,7 @@ the four groups described after the table.
 | media-export geralt | **Push** (60 s) | fed by `media-export-health.sh` on geralt | **functional, not liveness** — added 2026-08-23; the *server-side* half of the media path, see below |
 | servarr vpn health | **Push** (360 s) | fed by `servarr-vpn-health.sh` on ciri every 180 s | **functional, not liveness** — added 2026-07-29; leak = hard alert, no egress etc. = red after 3 runs (since 2026-11-02, retries 0), PF=0 = soft; stranded client / port mismatch / PF exited are **auto-fixed** since 2026-10-20, see below |
 | ciri gpu health | **Push** (360 s) | fed by `gpu-health.sh` on ciri | **functional, not liveness** — deployed 2026-08-05; runs a real NVENC encode inside the jellyfin container, see below |
-| proxy-caddy | Ping | `<LAN_PREFIX>.202` | reverse proxy liveness — added 2026-08-23 ([proposal 003](proposals/003-reverse-proxy.md)) |
+| proxy-caddy | Ping | `<LAN_PREFIX>.102` | reverse proxy liveness — added 2026-08-23 ([proposal 003](proposals/003-reverse-proxy.md)) against `.202`; repointed to `.102` on 2026-11-17 when the proxy moved to geralt ([proposal 015](proposals/015-proxy-move-to-geralt.md)) |
 | proxy-tls | HTTPS | `https://memos.kaermorhen.fyi` | proxy **plus** certificate expiry (expiry notification on, TLS errors not ignored). Backend up + proxy-tls down isolates the fault to the proxy. Needs a static `/etc/hosts` entry on 104 — see gotchas |
 | pdf-stirling | HTTP | `http://<LAN_PREFIX>.150:8081` | Stirling-PDF, added 2026-09-02 ([shrink](../configs/ciri/shrink/README.md)). Green on a **plain** monitor despite login being on: Spring answers a browser `Accept` with 302 → `/login` → 200, and only `Accept: */*` gets a bare 401 |
 | image-mazanoke | HTTP + Basic Auth | `http://<LAN_PREFIX>.150:3474` | Mazanoke, added 2026-09-02. **Needs Kuma's HTTP Basic Auth**: nginx answers every HTML path with 401 regardless of `Accept`, so a plain monitor reports a healthy service down. See below |
@@ -194,9 +195,9 @@ the status page and the dashboard their shape:
 | Group | Parent | Holds |
 |---|---|---|
 | `ciri` | — | everything on VM 150: `ciri-ping`, `memos`, `sure`, `paperless`, `immich`, `home`, `olivetin`, `pdf-stirling`, `image-mazanoke`, `n8n`, `n8n-hdfc-ingest`, `gpu health` |
-| `media-stack` | **`ciri`** | the media path only: `jellyfin`, `qbittorrent`, `prowlarr`, `sonarr`, `radarr`, `bazarr`, `seerr`, `flaresolverr`, `media mount`, `servarr vpn health`. Nested one level deeper so a media outage reads as one red subtree, not eleven red rows |
-| `geralt` | — | `pihole1-dns`, `tailscale-2`, `media-export` |
-| `yennefer` | — | `yennefer-ping`, `pihole2-dns`, `pbs`, `beszel`, `proxy-caddy`, `proxy-tls`, `pulse`, `tailscale-1`, `photos-backup` |
+| `media-stack` | **`ciri`** | the media path only: `jellyfin`, `qbittorrent`, `prowlarr`, `sonarr`, `radarr`, `bazarr`, `seerr`, `maintainerr`, `flaresolverr`, `media mount`, `servarr vpn health`. Nested one level deeper so a media outage reads as one red subtree, not twelve red rows |
+| `geralt` | — | `pihole1-dns`, `tailscale-2`, `media-export`, `proxy-caddy`, `proxy-tls` |
+| `yennefer` | — | `yennefer-ping`, `pihole2-dns`, `pbs`, `beszel`, `pulse`, `tailscale-1`, `photos-backup` |
 
 `router` and `switch` sit outside every group on purpose: they are the network
 itself, so filing them under a node would imply a dependency that runs the wrong

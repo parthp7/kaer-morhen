@@ -492,10 +492,20 @@ mistake to make here.
   - yennefer: consumer HP firmware has no charge-limit mechanism — `hp-bioscfg`
     exposes only `Sure_Start`, no Battery Health Manager (business lines only), and
     `hp_wmi` has no threshold support. Physical fallback: the battery is removable.
-- Lid-switch suspend risk: verified both nodes already set
-  `HandleLidSwitch=ignore`, `HandleLidSwitchExternalPower=ignore`, and
-  `HandleLidSwitchDocked=ignore` in `/etc/systemd/logind.conf` — closing the lid will
-  not suspend either host.
+- Lid-switch suspend risk: both nodes set `HandleLidSwitch=ignore`,
+  `HandleLidSwitchExternalPower=ignore`, and `HandleLidSwitchDocked=ignore`, so closing
+  the lid does not suspend either host.
+  - geralt: set in `/etc/systemd/logind.conf` itself.
+  - yennefer: set in the drop-in `/etc/systemd/logind.conf.d/lid-ignore.conf`
+    (re-added 2026-11-19). The 2026-11-16 fresh PVE install reset `logind.conf` to
+    its defaults, so for three days closing the lid would have suspended yennefer and,
+    with the switch USB-powered from it, taken down the LAN. The drop-in survives
+    package updates to `logind.conf`. Any reinstall must re-create it (see
+    [013 part 2, B5](proposals/013-yennefer-ssd-replacement.md)).
+  - Check: `systemd-analyze cat-config systemd/logind.conf | grep '^HandleLid'`.
+  - Sleep targets (`sleep`/`suspend`/`hibernate`/`hybrid-sleep`) are **not** masked
+    on either node, by choice (2026-11-19). The lid setting is the only safeguard, so
+    `systemctl suspend` still works.
 - Wi-Fi radios: on both nodes the driver is loaded and `rfkill` reports neither a soft
   nor hard block (`iwlwifi`/`iwlmvm` on geralt, `rtw88_8723de` on yennefer) — the
   adapters are not disabled at firmware/rfkill level, they're simply administratively

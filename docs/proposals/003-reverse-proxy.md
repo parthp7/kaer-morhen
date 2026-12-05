@@ -1,5 +1,12 @@
 # Proposal 003 — Reverse proxy: clean URLs, no ports (Caddy in LXC 202)
 
+> **Moved 2026-11-17: the proxy is now LXC 102 on geralt.** 202 is retired.
+> [Proposal 015](015-proxy-move-to-geralt.md) supersedes "Why LXC 202 on
+> yennefer" in §2: the yennefer SSD outage showed that putting the proxy on the
+> monitoring/backup node made yennefer part of the production path. The rest
+> of this document is the original build record. Read "202" as "102" for
+> anything current.
+
 - **Status**: **Built 2026-08-12, wiring in progress.** LXC 202 is up on
   yennefer serving all 22 names behind a **production** wildcard cert
   (`*.kaermorhen.fyi`, Let's Encrypt, DNS-01 via Cloudflare). Full Caddyfile
@@ -284,7 +291,7 @@ Same shape as the compose stacks' `.env` convention: real value in the VM at
 
 ### 4. Write the Caddyfile
 
-Full file in [configs/yennefer/proxy/Caddyfile](../../configs/yennefer/proxy/Caddyfile);
+Full file in [configs/geralt/proxy/Caddyfile](../../configs/geralt/proxy/Caddyfile);
 the shape is a single wildcard site block so exactly **one** certificate is
 issued, with per-service dispatch inside it:
 
@@ -469,7 +476,7 @@ told to expect. Each needs a one-line change, then a stack restart:
 - **pihole-1**: `proxy.kaermorhen.internal` → `<LAN_PREFIX>.202`, keeping the
   [dns.md](../dns.md) rule that every network.md entry has a name.
 - **network.md**: bold the 202 entry in yennefer's band table with the date.
-- **configs/yennefer/proxy/**: `Caddyfile`, `.env.example`, `README.md` — the
+- **configs/geralt/proxy/**: `Caddyfile`, `.env.example`, `README.md` — the
   first non-ciri config directory, so it extends `CLAUDE.md`'s mirror rule to
   LXC-hosted configs (`scp` the live file into the repo verbatim after changes).
 

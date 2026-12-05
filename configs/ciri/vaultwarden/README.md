@@ -2,7 +2,7 @@
 
 Vaultwarden on **ciri** (VM 150), live at `ciri:/data/stacks/vaultwarden/`,
 port **8222**, served as **`https://vault.kaermorhen.fyi`** through the Caddy
-proxy (LXC 202). LAN + Tailscale only — nothing on the public internet.
+proxy (LXC 102 on geralt; LXC 202 until 2026-11-17). LAN + Tailscale only — nothing on the public internet.
 Decision record: [proposal 012](../../../docs/proposals/012-password-manager.md).
 
 Single user. Holds website logins plus arbitrary key/values (see "Storing
@@ -27,7 +27,7 @@ pointed at the self-hosted URL.
 | `SIGNUPS_ALLOWED` | `false` | opened for one start only to create the account (below) |
 | `INVITATIONS_ALLOWED` | `false` | single user, no organizations to invite into |
 | `PASSWORD_HINTS_ALLOWED` / `SHOW_PASSWORD_HINT` | `false` | a hint is plaintext stored server-side; it only helps an attacker |
-| `IP_HEADER` | `X-Forwarded-For` | Caddy sets XFF; without this every login logs as `.202` |
+| `IP_HEADER` | `X-Forwarded-For` | Caddy sets XFF; without this every login logs as the proxy (`.102`) |
 | `TZ` | `Asia/Kolkata` | IST everywhere |
 
 WebSocket live sync is built in (since 1.29) on the same port; Caddy proxies
@@ -79,7 +79,7 @@ mkdir -p /data/stacks/vaultwarden
 scp configs/ciri/vaultwarden/compose.yaml lab-ciri:/data/stacks/vaultwarden/
 ```
 
-Proxy + DNS, per [proxy README "Adding a service"](../../yennefer/proxy/README.md):
+Proxy + DNS, per [proxy README "Adding a service"](../../geralt/proxy/README.md):
 the `@vault` block is already in the repo `Caddyfile`; apply it on LXC 202,
 `caddy adapt`, `systemctl reload caddy`; add the A record
 `vault.kaermorhen.fyi → <LAN_PREFIX>.202` on pihole-1 (whole `dns.hosts`

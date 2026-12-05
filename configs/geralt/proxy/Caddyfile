@@ -1,6 +1,6 @@
-# Caddyfile — reverse proxy for the whole lab (LXC 202 on yennefer)
+# Caddyfile — reverse proxy for the whole lab (LXC 102 on geralt)
 #
-# Mirror of the live file at 202:/etc/caddy/Caddyfile. After any change on the
+# Mirror of the live file at 102:/etc/caddy/Caddyfile. After any change on the
 # container, scp it back into this repo verbatim (CLAUDE.md mirror rule).
 # Design + runbook: docs/proposals/003-reverse-proxy.md
 #
@@ -32,6 +32,12 @@
 		}
 	}
 
+	# ---- Personal apps ----------------------------------------------------
+	@respawn host respawn.kaermorhen.fyi
+	handle @respawn {
+		reverse_proxy <LAN_PREFIX>.150:8082
+	}
+
 	# ---- Password manager --------------------------------------------------
 	@vault host vault.kaermorhen.fyi
 	handle @vault {
@@ -43,7 +49,7 @@
 
 	@jellyfin host jellyfin.kaermorhen.fyi
 	handle @jellyfin {
-		# Add <LAN_PREFIX>.202 to Jellyfin's Networking > Known proxies,
+		# Add <LAN_PREFIX>.102 to Jellyfin's Networking > Known proxies,
 		# otherwise every client IP in its logs reads as the proxy.
 		reverse_proxy <LAN_PREFIX>.150:8096
 	}
@@ -114,10 +120,7 @@
 		reverse_proxy <LAN_PREFIX>.150:3474
 	}
 
-	# ---- Dashboard (proposal 008) -------------------------------------------
-	# All three carry their own login (Homepage 2.x gate, OliveTin local user,
-	# Pulse admin); Caddy is a plain proxy here like everywhere else.
-
+	# ---- Dashboard ----------------------------------------------------------
 	@home host home.kaermorhen.fyi
 	handle @home {
 		reverse_proxy <LAN_PREFIX>.150:3010
@@ -131,6 +134,18 @@
 	@pulse host pulse.kaermorhen.fyi
 	handle @pulse {
 		reverse_proxy <LAN_PREFIX>.205:7655
+	}
+
+	@dash host dash.kaermorhen.fyi
+	handle @dash {
+		reverse_proxy <LAN_PREFIX>.150:3011
+	}
+
+	@logs host logs.kaermorhen.fyi
+	handle @logs {
+		# Dozzle (configs/ciri/dozzle). Live logs stream over SSE/WebSocket;
+		# Caddy flushes and upgrades those without extra config.
+		reverse_proxy <LAN_PREFIX>.150:8888
 	}
 
 	# ---- AI -----------------------------------------------------------------
@@ -149,8 +164,7 @@
 		}
 	}
 
-	# ---- Automation (proposal 010) ------------------------------------------
-
+	# ---- automation ---------------------------------------------------------
 	@n8n host n8n.kaermorhen.fyi
 	handle @n8n {
 		# n8n's own login gates the editor. HTTPS here is load-bearing, not
@@ -159,6 +173,26 @@
 		# Editor and execution views use WebSockets; Caddy proxies them
 		# without extra directives.
 		reverse_proxy <LAN_PREFIX>.150:5678
+	}
+
+	# ---- Reading ------------------------------------------------------------
+	# All three carry their own login
+	@manga host manga.kaermorhen.fyi
+	handle @manga {
+		reverse_proxy <LAN_PREFIX>.150:25600
+	}
+
+	@books host books.kaermorhen.fyi
+	handle @books {
+		reverse_proxy <LAN_PREFIX>.150:5000
+	}
+
+	@sources host sources.kaermorhen.fyi
+	handle @sources {
+		# Published from manga-gluetun's netns, not from suwayomi
+		# This port stops answering when tunnel is down, intended and
+		# doubles as kill-switch alarm.
+		reverse_proxy <LAN_PREFIX>.150:4567
 	}
 
 	# ---- *arr stack ---------------------------------------------------------
@@ -193,6 +227,11 @@
 	@bazarr host bazarr.kaermorhen.fyi
 	handle @bazarr {
 		reverse_proxy <LAN_PREFIX>.150:6767
+	}
+
+	@maintainerr host maintainerr.kaermorhen.fyi
+	handle @maintainerr {
+		reverse_proxy <LAN_PREFIX>.150:6246
 	}
 
 	# ---- Infrastructure -----------------------------------------------------
@@ -252,7 +291,7 @@
 	}
 
 	# ---- Anything else ------------------------------------------------------
-	# A name that resolves to .202 but has no block above lands here, rather
+	# A name that resolves to .102 but has no block above lands here, rather
 	# than getting a confusing default response.
 
 	handle {

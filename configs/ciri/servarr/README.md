@@ -46,6 +46,7 @@ good port meanwhile (see Caveats for the manual reconnect).
 | bazarr | `lscr.io/linuxserver/bazarr:version-v1.6.0` | `http://<CIRI_IP>:6767` | Subtitles for Sonarr/Radarr |
 | seerr | `ghcr.io/seerr-team/seerr:v3.4.1` | `http://<CIRI_IP>:5055` | Request UI (successor to Jellyseerr — see Migration below) |
 | flaresolverr | `ghcr.io/flaresolverr/flaresolverr:v3.5.0` | `http://<CIRI_IP>:8191` | Cloudflare solver for Prowlarr indexers |
+| maintainerr | `ghcr.io/maintainerr/maintainerr:3.32.0` | `http://<CIRI_IP>:6246` · `https://maintainerr.kaermorhen.fyi` | Library cleanup over Jellyfin watch data (added 2026-11-18, see [Maintainerr](#maintainerr--library-cleanup-added-2026-11-18-proposal-016)) |
 
 **Audiobooks deferred:** Readarr was removed — it is EOL (frozen at 0.4.18) and its old
 WebUI login can't authenticate to qBittorrent 5.x. Audiobooks were dropped
@@ -98,7 +99,96 @@ Prowlarr ─(indexers, via FlareSolverr for CF sites)→ Sonarr / Radarr / Seerr
                               │ completes → /data/downloads/complete/…
                               ▼  *arr hardlink-import → /data/library/{movies,tv}
                     Jellyfin (/media)   Bazarr (subs)
+                              │ watch data
+                              ▼
+        Maintainerr ─rules→ "Leaving Soon" collection ─after grace→ Sonarr/Radarr API delete
 ```
+
+---
+
+## Seeding policy (added 2026-11-18, [proposal 016](../../../docs/proposals/016-maintainerr.md))
+
+**Why it exists:** under the hardlink contract, deleting a library file removes
+only one of its two links. Until 2026-11-18 qBittorrent seeded forever, so
+`downloads/complete` (822 G) held nearly every library file a second time, and
+**no deletion from the library could free a single byte**. The torrent copy
+has to go too. Without this policy, Maintainerr reclaims nothing.
+
+| Where | Setting | Value |
+|---|---|---|
+| qBittorrent → BitTorrent → Seeding Limits | ratio | **2.0** |
+| | total seeding time | **20160 min (14 days)** |
+| | inactive seeding time | off |
+| | then | **Stop torrent**. *Not* "Remove": the *arr must remove it so their history stays consistent |
+| qBittorrent → BitTorrent → Torrent Queueing | max active uploads / torrents | **-1** (unlimited) |
+| | max active downloads | **2**, unchanged; it guards the scratch disk (above) |
+| | don't count slow torrents | **off**, because it would also exempt stalled downloads from the cap of 2 |
+| qBittorrent → Speed | global upload limit | 2000 KiB/s (≈ 16 Mbit/s; qBit's unit is KiB/s, 1 Mbit/s ≈ 122 KiB/s) |
+| Sonarr / Radarr → Download Clients → qBittorrent | Remove Completed | **on** |
+
+With this, qBit stops a torrent at whichever limit comes first. Sonarr or Radarr
+then removes the torrent and its `downloads/complete` copy, and the library
+link stays. Public indexers only, so there are no tracker ratio obligations.
+
+**Three traps, all hit on day one:**
+- **Force-started torrents ignore share limits.** qBit skips them when it
+  enforces limits. Six had seeded to ratios of 84–188 over 86 days. Never leave
+  a torrent on Force Start.
+- **Seeding time counts only while a torrent is active.** With queueing at 3
+  uploads / 5 torrents, 65 torrents (445 GiB) sat `queuedUP` with at most 1.7
+  days of seeding time since July and would never reach 14 days. Hence the
+  unlimited active uploads/torrents above.
+- **The *arr only remove torrents they imported and that qBit stopped at a
+  limit.** Manual adds, and torrents stopped by hand below a limit, stay until
+  someone removes them. Check `find downloads/complete -type f -links 1`
+  occasionally: a file with link count 1 has no library twin.
+
+---
+
+## Maintainerr — library cleanup (added 2026-11-18, [proposal 016](../../../docs/proposals/016-maintainerr.md))
+
+`http://<CIRI_IP>:6246` or `https://maintainerr.kaermorhen.fyi`. Maintainerr
+evaluates rules against Jellyfin watch data (all users) and Seerr requests,
+puts the matches in a "Leaving Soon" collection on Jellyfin's home screen, and
+after the grace period acts **through the Sonarr/Radarr API**.
+
+- **No media mount, by design.** It never touches files itself, so it has no
+  `/data` bind and needs no media guard. The hardlink contract is out of its
+  reach.
+- **Runs as `jaskier` (13000)** via `user:`. `./maintainerr` (SQLite DB, logs,
+  overlays) is chown'd 13000:13000.
+- **Connections:** Jellyfin at `http://<CIRI_IP>:8096`, because Jellyfin is in
+  its own stack and network, the same way Seerr reaches it. Sonarr, Radarr and
+  Seerr by container name on `servarr_net`. A shared Docker network with
+  Jellyfin was considered and dropped (proposal 016 §3).
+- **No login of its own.** That is acceptable only because `*.kaermorhen.fyi`
+  is LAN + tailnet only.
+- **Exclusion tag** `maintainerr-keep` is on for Sonarr and Radarr, with
+  removal on un-exclude. It is a one-way label (Maintainerr → *arr). Never
+  reuse an existing *arr tag name for it: *arr tags bind indexers, clients and
+  profiles.
+- **Schedule:** rules every 8 h (`0 0-23/8 * * *`), collection actions every
+  12 h (`0 0-23/12 * * *`).
+- **Health:** `/api/health/ready` → `{"status":"ok",…,"database":"ok"}`. This is
+  both the image's Docker healthcheck and the Kuma monitor.
+
+**Rule groups** (full tables in proposal 016 §4 phase 3):
+
+| Group | Matches | Action |
+|---|---|---|
+| Movies — watched and stale | viewed ≥ 1×, last view > 60 days ago, not a Jellyfin favourite | **Do nothing** (review), 30-day grace |
+| Seasons — finished, gone stale | someone watched every episode, newest view > 30 days ago, not the latest/airing season, show/season not favourited | **Do nothing** (review), 30-day grace |
+
+Planned final actions: "Unmonitor and delete files" for movies, and "Unmonitor
+and delete season" for seasons, **not** "+ delete show if empty", which would
+drop a continuing show from Sonarr. Both with *Force delete Seerr request*.
+
+> **UI gotcha (v3.32.0): picking or changing the Radarr/Sonarr server resets
+> the action to Delete.** The default on save is Delete too. Set the server
+> first and the action **last**, then confirm with
+> `curl -s http://<CIRI_IP>:6246/api/collections`. `arrAction` must be `4`
+> (DO_NOTHING); `0` is DELETE. Both groups were first saved as Delete this way
+> and were caught before the rules ever ran.
 
 ---
 
@@ -168,6 +258,7 @@ non-root service account; readers are read-only.
 | Bazarr | `jaskier` (13000) | **rw** | writes subtitle sidecars into `library/` |
 | Prowlarr / FlareSolverr / qbit-port-sync | n/a | **none** | never touch media (indexers / CF-solver / port-sync only) |
 | Seerr | `node` (**1000**) | **none** | never touches media — config-only, so it sits outside the `jaskier` model deliberately (uid is baked into the image) |
+| Maintainerr | `jaskier` (13000) | **none** | never touches media directly. It deletes only by asking Sonarr/Radarr over their API, so every deletion still goes through the *arr's own `jaskier` write |
 | Audiobookshelf | root process | **ro** | `library/audiobooks` read-only — cannot modify media |
 | Jellyfin | root process | **ro** (recommended, step 1a) / rw (current) | `library` — read-only removes its only root-write on media |
 
@@ -290,9 +381,9 @@ must lose all connectivity, proving no fall-back to the home line:
 - Open `http://<CIRI_IP>:8080`, log in, **set a real password**.
 - Tools → Options → **Web UI → tick "Bypass authentication for clients on localhost"**
   (**required** — lets the `qbit-port-sync` sidecar set the forwarded listen port without creds).
-- Tools → Options → **Web UI → "Trust the following reverse proxies list"** = `<LAN_PREFIX>.202`
-  (the Caddy LXC). This is what makes logins log the **real client IP** instead of attributing
-  every request arriving by name to `.202` — where five bad passwords ban the proxy and lock all
+- Tools → Options → **Web UI → "Trust the following reverse proxies list"** = `<LAN_PREFIX>.102`
+  (the Caddy LXC; `.202` until the 2026-11-17 move to geralt). This is what makes logins log the **real client IP** instead of attributing
+  every request arriving by name to the proxy — where five bad passwords ban the proxy and lock all
   users out over the domain while the bare IP keeps working.
   It also, independently, satisfies qBit's CSRF check when a proxy rewrites the `Host` header:
   that is how the WebUI was unblocked at `qbit.kaermorhen.fyi` on 2026-08-25, before the
@@ -363,9 +454,15 @@ hardlink confirmed (not a copy). Then Jellyfin → the library → **Scan Librar
   exited PF service with an ordered restart ladder
   ([`servarr-vpn-remediate.sh`](../../../scripts/monitoring/servarr-vpn-remediate.sh)),
   and sends an ntfy each time it does.
-- **Beszel**: agents inside ciri, so all 9 servarr containers appear automatically with
+- **Maintainerr** (added 2026-11-18): Kuma HTTP-Keyword monitor `maintainerr` on
+  `/api/health/ready` (keyword `"database":"ok"`) in `media-stack`;
+  `maintainerr.kaermorhen.fyi` A record → proxy on pihole-1, plus a Caddy host block on
+  LXC 102; Homepage tile with the `maintainerr` widget (no API key, reads
+  `/api/storage-metrics`).
+- **Beszel**: agents inside ciri, so all 10 servarr containers appear automatically with
   per-container CPU/mem/net.
-- **Backups:** these `./config` dirs live on ciri's `/data` disk → already covered by the
+- **Backups:** these `./config` dirs, and `./maintainerr` (rules, exclusions,
+  collection history), live on ciri's `/data` disk → already covered by the
   nightly PBS `--all` job. The media on `/mnt/media` stays unbacked/disposable by design.
 
 ## Migration: Jellyseerr → Seerr (2026-08-24)

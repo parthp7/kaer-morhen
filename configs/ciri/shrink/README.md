@@ -52,8 +52,8 @@ database. It rides the nightly PBS job with the rest of `/data`.
 
 ## Auth
 
-**Stirling's own login is on, deliberately.** Caddy is in LXC 202 on
-yennefer, so Stirling must publish a port on ciri's LAN address for Caddy to
+**Stirling's own login is on, deliberately.** Caddy is in its own LXC (102),
+not on ciri, so Stirling must publish a port on ciri's LAN address for Caddy to
 reach it, and that port bypasses anything Caddy adds. Auth at the proxy would
 protect the pretty URL and leave `<LAN_PREFIX>.150:8081` open to the LAN and
 the tailnet. Same reasoning as proposal 008 §4.
