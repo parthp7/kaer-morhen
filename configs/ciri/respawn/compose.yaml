@@ -4,8 +4,16 @@
 #
 # The image is built on the Mac from sidequests and shipped with
 # `docker save | ssh lab-ciri 'docker load'` — it is in no registry, so
-# pull_policy: never makes a typo'd tag fail loudly instead of trying a pull.
-# Upgrade = new date-commit tag, ship it, bump the tag here, `up -d`.
+# pull_policy: never makes a missing tag fail loudly instead of trying a pull.
+#
+# `:latest` ON PURPOSE (user decision 2026-12-04) — a deliberate exception to
+# the lab's pin-version-tags rule: sidequests ships several app-only builds a
+# day, and pinning meant a repo edit + scp per build. Upgrade = load the new
+# build (dated tag AND latest), `up -d`; compose sees `latest` now names a
+# different image and recreates the container. This file no longer changes
+# per release. Which build runs: `docker images sidequests/respawn` — the
+# dated tag sharing latest's IMAGE ID. Rollback: retag an older dated image
+# as latest, `up -d` (README → Upgrade).
 #
 # NO LOGIN. Anyone who reaches :8082 on the LAN or the tailnet can read and
 # write — and the published host port bypasses Caddy. Accepted trade-off
@@ -14,10 +22,8 @@
 
 services:
   respawn:
-    # e1e835d (sidequests main): app only — Body goals, Body strip on Today,
-    # phone tab bar. Earlier: 69d6bdd day-by-day Body page; d39e4ff stamina
-    # merged in + Marrow ingest (018 §10). Previous: 2026.12.04-69d6bdd.
-    image: sidequests/respawn:2026.12.04-e1e835d
+    # Release history lives in proposal 018 (§10 onwards), not here.
+    image: sidequests/respawn:latest
     pull_policy: never
     container_name: respawn
     restart: unless-stopped
@@ -46,6 +52,15 @@ services:
       # Optional: Steam playtime -> game sessions. Empty = feature off.
       STEAM_API_KEY: ${STEAM_API_KEY:-}
       STEAM_ID: ${STEAM_ID:-}
+      # Optional: Jellyfin watch history (from 2026.12.05-4d6c96e). GET-only
+      # poll every 20 min (Users, Items); never writes to Jellyfin. All three
+      # must be set or the sync stays off. By host IP, no shared network —
+      # same choice as Maintainerr (proposal 016); verified reachable from
+      # this container 2026-12-05. NB: Jellyfin API keys are admin-scoped
+      # (they can't be limited), so this key is as powerful as an admin login.
+      JELLYFIN_URL: ${JELLYFIN_URL:-}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
+      JELLYFIN_USER: ${JELLYFIN_USER:-}
     security_opt:
       - no-new-privileges:true
     cap_drop:
