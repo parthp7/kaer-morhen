@@ -135,6 +135,29 @@ services:
     networks:
       - homepage_net
 
+  # ---- Custom dashboard page (proposal 014) -------------------------------
+  # Static page + the collector's JSON, behind basic auth IN the container so
+  # the bare :3011 is gated too (Caddy runs on another host — §6). Read-only
+  # by construction: it can only serve files. /health is unauthenticated (Kuma).
+  dash-web:
+    image: docker.io/joseluisq/static-web-server:2.44.1
+    container_name: dash-web
+    restart: unless-stopped
+    read_only: true
+    ports:
+      - "3011:80"         # LAN, for Caddy (dash.kaermorhen.fyi) and Kuma
+    environment:
+      TZ: Asia/Kolkata
+      SERVER_CONFIG_FILE: /etc/sws.toml
+      # 'user:<bcrypt>' — single-quoted in .env, or compose expands the $2y$… parts
+      SERVER_BASIC_AUTH: ${DASH_BASIC_AUTH:?set in .env}
+    volumes:
+      - ./dash/sws.toml:/etc/sws.toml:ro
+      - ./dash/web:/public:ro
+      - ./results/dash:/public/data:ro   # mountpoint dash/web/data/ exists in the repo (.gitkeep)
+    networks:
+      - homepage_net
+
   # ---- Results for the customapi tiles — internal only ---------------------
   results:
     image: docker.io/joseluisq/static-web-server:2.44.1

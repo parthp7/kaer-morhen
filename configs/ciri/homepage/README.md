@@ -112,6 +112,38 @@ the `dash-collector` service in this stack.
   `docker compose build --pull dash-collector && docker compose up -d dash-collector`,
   then run the check.
 
+## Custom dashboard page (proposal 014, phase 3)
+
+`dash/web/` is the page at **`dash.kaermorhen.fyi`** (the permanent name), served
+by the `dash-web` container on `:3011`.
+
+- **No build step.** The page is `index.html`, `app.css` and `app.js` (plain
+  JS), plus `theme.js` and `services.json`. Fonts (Inter, Space Grotesk,
+  JetBrains Mono, Latin subset, OFL; licences beside them) are self-hosted in
+  `fonts/`, so there are no external requests.
+- **Data:** the page fetches `data/perf.json` and `data/health.json` (the
+  collector's output, mounted read-only) every 15 s and when the tab regains
+  focus. Each card compares `updated` with `stale_after`: stale data is greyed
+  with an amber "stale · updated N min ago", an errored source shows its last
+  values plus the error in red, and a fetch failure shows a banner.
+- **`services.json`** is the static app catalogue: group, name, 2-letter tile,
+  description, Caddy `href`, and `container` (for the status dot). It holds no
+  LAN addresses; every app is linked by its `*.kaermorhen.fyi` name. Edit it to
+  add or move an app (no restart; the page reloads it).
+- **Modes:** Graphite (dark) and Daylight (warm light), toggled by the
+  button in the header. On phones the toggle floats bottom-right. The choice is
+  stored per browser; on first visit the page follows the OS setting.
+- **Login:** basic auth in the container (`DASH_BASIC_AUTH`, bcrypt, **single-quoted**
+  in `.env`), so the bare port is gated too. It lasts for the browser session.
+  `/health` stays open for Kuma.
+- **`dash/sws.toml`:** caching is off (`no-cache`, so a deploy shows on the
+  next load) and a strict content security policy only allows same-origin
+  scripts, styles and fonts, with no inline code. `theme.js` is a separate file
+  for that reason.
+- **Release:** bump `?v=` in `index.html` when `app.js` or `app.css`
+  change. It isn't strictly needed with `no-cache`, but it protects against any
+  cache in between.
+
 ## Layout & ownership (in the VM)
 
 ```
