@@ -343,7 +343,9 @@ Notes:
 - **Visited Wi-Fi on the same `/24` as home** breaks remote access: the
   local route beats the subnet route, and the Pi-hole nameservers sit
   inside the clashing range. Use LTE instead. Captive portals on such a
-  network may also need Tailscale off briefly to log in.
+  network may also need Tailscale off briefly to log in. Full write-up
+  (2026-11-09 incident, diagnosis, fix):
+  [Gotchas](#gotchas-hit-and-the-fixes).
 - **Lab names depend on the Pi-holes.** If both are down, `*.kaermorhen.fyi`
   fails remotely, but general browsing is unaffected (see the split DNS
   failure domain in the design notes).
