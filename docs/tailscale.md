@@ -163,6 +163,41 @@ are persisted in tailscaled state; they don't need repeating on restarts.
   container running systemd). Fixed with `pct set 203 --features nesting=1`;
   the create command above now includes it. Same trade-off as the Pi-holes
   and Kuma, which were built with it from day one.
+- **Tailscale connected, every service unreachable, from a remote network
+  that uses the same subnet as home** (hit 2026-11-09, MacBook on a
+  different city's ISP router). `<LAN_PREFIX>.0/24` is a common consumer
+  router default, so the visited network handed out an address in the
+  *same* `/24`. macOS then holds two `/24` routes — the Wi-Fi one on `en0`
+  and the subnet route on `utun` — and the local one wins, so traffic to
+  ciri, the Proxmox UIs, and the Pi-holes leaves via Wi-Fi and dies. Split
+  DNS dies with it (its nameservers `.101`/`.201` sit inside the clashing
+  range), so names fail too, not just IPs. Tailscale itself is healthy,
+  which makes it confusing: `tailscale status` is clean, tailscale-1 is
+  primary for the `/24`, `tailscale ping tailscale-1` answers.
+  - **Diagnose** (on the Mac): `tailscale netcheck` prints `self=` /
+    `gw=` in the overlapping range; `route -n get <LAN_PREFIX>.150` shows
+    `interface: en0` instead of `utun<N>`; `netstat -rn -f inet` lists the
+    `/24` twice.
+  - **Workaround A, quickest**: switch to the phone hotspot (iPhone
+    hands out `172.20.10.x`, no clash).
+  - **Workaround B, stay on this Wi-Fi**: two `/25`s through the tunnel
+    beat the local `/24` (longest prefix wins). The visited network's
+    gateway and the Mac's own address keep their `/32`s on `en0`, so
+    internet access survives; only other devices on the visited LAN become
+    unreachable. Find the interface with
+    `netstat -rn -f inet | grep 100.64/10`, then:
+    ```bash
+    sudo route -n add -net <LAN_PREFIX>.0/25   -interface utun<N>
+    sudo route -n add -net <LAN_PREFIX>.128/25 -interface utun<N>
+    # undo: same commands with `delete`
+    ```
+    These routes don't persist: they're lost on a network change or a
+    Tailscale restart.
+  - **Real fix**: move the home LAN off a common default prefix. This is
+    the next networking item, see [network.md → Next steps](network.md#next-steps).
+    Tailscale 4via6 (advertise an IPv6-mapped copy of the `/24`) would also
+    work without renumbering, but every service would need an awkward
+    `<ip>-via-<site>` name, and both routers would need changes.
 
 Known sharp edges (not hit, kept for the next build):
 

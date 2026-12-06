@@ -130,3 +130,33 @@ services share their last two digits across nodes (101/201 Pi-holes,
 - **Switch caveat** (TL-SG108E): its management UI answers on any VLAN — it
   cannot tag its own management traffic — so VLAN isolation is soft where the
   switch itself is concerned.
+
+## Next steps
+
+1. **Renumber the LAN to an uncommon prefix (next networking item, raised
+   2026-11-09).** Today's `<LAN_PREFIX>` is a common consumer router
+   default. Any remote network that uses the same `/24` makes Tailscale
+   remote access fail completely: the local route beats the subnet route,
+   so both IPs and split DNS fail (incident and workarounds in
+   [tailscale.md → Gotchas](tailscale.md#gotchas-hit-and-the-fixes)).
+   - **Target**: a `/24` picked at random inside `10.0.0.0/8` (avoid
+     `10.0.0.x`/`10.0.1.x`, `192.168.0–2.x`, Docker's `172.17–31.x`,
+     iPhone hotspot `172.20.10.x`, and Tailscale's own `100.64/10`). Record
+     it in `secrets.local.yaml`, so the `<LAN_PREFIX>` placeholder stays
+     stable and the docs need no rewrite. The last-octet plan above
+     carries over unchanged. Only the prefix moves.
+   - **Unaffected**: the storage network `<STORAGE_PREFIX>` (host-internal
+     bridge).
+   - **Touch list (draft, verify by grep on the day)**: router LAN IP +
+     DHCP pool `.31–.99` + DHCP DNS handout (browser-only, see router
+     access notes); `vmbr0` address + gateway on both nodes, plus each
+     node's `/etc/hosts` entry; every guest's static `--net0 ip=/gw=`
+     (LXCs via `pct set`, ciri via cloud-init/netplan); Pi-hole local DNS
+     records (pihole-1, then nebula-sync); conditional forwarding target;
+     NFS export ACLs; both Tailscale routers' `--advertise-routes`, route
+     re-approval, and the split-DNS nameservers in the admin console;
+     Uptime-Kuma and Beszel targets that use IPs; router-side DHCP
+     reservations; local `~/.ssh/config` `lab-*` entries.
+   - **Order matters**: both nodes are reached over this LAN, so a
+     half-done renumber locks you out remotely. Do it on-site, one node at
+     a time, with a console (keyboard + screen) ready.
