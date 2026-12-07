@@ -187,6 +187,16 @@
 		reverse_proxy <LAN_PREFIX>.150:5000
 	}
 
+	@progress host progress.kaermorhen.fyi
+        handle @progress {
+                reverse_proxy <LAN_PREFIX>.150:7200
+        }
+
+        @booksources host book-sources.kaermorhen.fyi
+        handle @booksources {
+                reverse_proxy <LAN_PREFIX>.150:8084
+        }
+
 	@sources host sources.kaermorhen.fyi
 	handle @sources {
 		# Published from manga-gluetun's netns, not from suwayomi

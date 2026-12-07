@@ -20,8 +20,11 @@
       "items": [
         { "name": "Komga", "mono": "Ko", "desc": "manga library + reader", "href": "https://manga.kaermorhen.fyi", "container": "komga" },
         { "name": "Kavita", "mono": "Ka", "desc": "EPUB library + reader", "href": "https://books.kaermorhen.fyi", "container": "kavita" },
+        { "name": "Reading sync", "mono": "Ks", "desc": "progress sync for Readest", "href": "https://progress.kaermorhen.fyi/healthcheck", "container": "kosync" },
         { "name": "Suwayomi", "mono": "Sw", "desc": "manga acquisition, own VPN", "href": "https://sources.kaermorhen.fyi", "container": "suwayomi" },
-        { "name": "Manga VPN", "mono": "Mv", "desc": "Secure Core tunnel", "container": "manga-gluetun" }
+        { "name": "Manga VPN", "mono": "Mv", "desc": "Secure Core tunnel", "container": "manga-gluetun" },
+        { "name": "Shelfmark", "mono": "Sm", "desc": "book search + download, own VPN", "href": "https://book-sources.kaermorhen.fyi", "container": "shelfmark" },
+        { "name": "Book VPN", "mono": "Bv", "desc": "Proton tunnel", "container": "book-gluetun" }
       ]
     },
     {
