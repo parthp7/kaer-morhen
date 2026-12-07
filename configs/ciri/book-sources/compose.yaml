@@ -1,0 +1,121 @@
+# Stack: book-sources — search a book catalogue, request, download (Shelfmark).
+# Design + runbook: configs/ciri/book-sources/README.md
+# Mirror of ciri:/data/stacks/book-sources/compose.yaml (CLAUDE.md mirror rule).
+#
+# THE INTERFACE TO THE READER IS A DIRECTORY, NOT A NETWORK — the same shape
+# as manga (Suwayomi → CBZ → Komga). Shelfmark writes EPUBs into /data/books;
+# Kavita (books stack) reads that directory read-only and Readest gets them
+# over OPDS. Nothing here talks to Kavita.
+#
+# A SEPARATE STACK from `books`, on purpose: books/README.md promises that a
+# gluetun reconnect or a `docker compose down` on a VPN stack cannot take the
+# book server down. Putting the tunnel inside `books` would break that.
+#
+# Shelfmark runs INSIDE book-gluetun's network namespace: every catalogue
+# lookup and every download exits through Proton, and if the tunnel drops it
+# has no network at all (kill-switch), never the home IP.
+#
+# NO PORT FORWARDING: Shelfmark is outbound HTTP only (direct downloads from
+# Anna's Archive / LibGen mirrors). The WireGuard key MUST be a third,
+# distinct Proton config — reusing servarr's or manga's key puts two live
+# sessions on one peer and both tunnels flap.
+#
+# Lab conventions: pinned tags (verified 2026-12-07), container_name,
+# restart: unless-stopped, TZ=Asia/Kolkata, dedicated bridge network, secrets
+# only from .env (${VAR:?} fails loudly), writers run as jaskier (13000).
+
+services:
+  # ---- VPN egress + kill-switch -------------------------------------------
+  book-gluetun:
+    image: qmcgaw/gluetun:v3.41.3
+    container_name: book-gluetun
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    ports:
+      # Shelfmark's WebUI is published HERE (it shares this netns), the same
+      # arrangement as qBittorrent's 8080 and Suwayomi's 4567. This port stops
+      # answering when the tunnel is down, so its Kuma monitor is also the
+      # tunnel alarm.
+      - "8084:8084"
+    environment:
+      TZ: Asia/Kolkata
+      VPN_SERVICE_PROVIDER: protonvpn
+      VPN_TYPE: wireguard
+      WIREGUARD_PRIVATE_KEY: ${BOOK_WG_PRIVATE_KEY:?set in .env}
+      WIREGUARD_ADDRESSES: ${BOOK_WG_ADDRESSES:-10.2.0.2/32}
+      # Ordinary single-hop servers. Secure Core would work (no PF needed) but
+      # adds a European hop to every download for little gain here; see README.
+      SERVER_COUNTRIES: ${BOOK_VPN_COUNTRIES:-Netherlands}
+      # VPN_PORT_FORWARDING deliberately UNSET — see the header.
+    networks:
+      - book_sources_net
+
+  # ---- Search + request + download (no own network — gluetun's netns) -----
+  shelfmark:
+    # Standard image: bundled Chromium for Cloudflare-fronted mirrors, so no
+    # FlareSolverr sidecar is needed (unlike manga). Wants ~2 GB RAM while
+    # the browser runs; it only starts for direct downloads.
+    image: ghcr.io/calibrain/shelfmark:v1.8.0
+    container_name: shelfmark
+    restart: unless-stopped
+    network_mode: "service:book-gluetun"
+    depends_on:
+      - book-gluetun
+    # PUID/PGID mode, NOT `user:`. The entrypoint starts as root, prepares
+    # the image's own dirs (/tmp/shelfmark staging, /var/log/shelfmark,
+    # /config) for this uid, then drops to it — the same pattern as the
+    # LinuxServer images (Kavita). `user: 13000:13000` was tried first
+    # (2026-12-07) and crash-looped: the image bakes those internal dirs as
+    # 1000:1000, so a non-root start can't write its own staging dir
+    # ("Temporary directory is not writable in non-root mode: /tmp/shelfmark").
+    # No NET_ADMIN is granted, so root startup can't touch networking; the
+    # Tor/WireGuard modes that would need it stay off — gluetun is the tunnel.
+    environment:
+      PUID: ${PUID:-13000}
+      PGID: ${PGID:-13000}
+      TZ: Asia/Kolkata
+      # Its own login. Caddy is in LXC 102, so the bare port on .150 must be
+      # gated by the app itself — same reasoning as Suwayomi and Stirling.
+      # BOOTSTRAP TRAP: builtin auth needs a local admin to exist FIRST, and
+      # Shelfmark never falls back to "none" on its own, so a fresh install
+      # with builtin set shows a login nobody can pass. Create the admin once
+      # with `SHELFMARK_AUTH_METHOD=none docker compose up -d shelfmark`
+      # (Settings → Users), then plain `docker compose up -d shelfmark`.
+      # Upstream's documented recovery (docs/users-and-requests.md).
+      AUTH_METHOD: ${SHELFMARK_AUTH_METHOD:-builtin}
+      # Session cookie only over HTTPS, as with n8n: log in via
+      # book-sources.kaermorhen.fyi, not the bare port.
+      SESSION_COOKIE_SECURE: "true"
+      # "universal" = search a metadata catalogue (Open Library / Hardcover)
+      # and pick a release, the Seerr-style flow. "direct" would search
+      # Anna's Archive itself.
+      SEARCH_MODE: universal
+      DEFAULT_CONTENT_TYPE: ebook
+      BOOK_LANGUAGE: en
+      # EPUB first: it's the only format Readest reflows well and the one
+      # Kavita's Book library is built around. PDF deliberately absent.
+      SUPPORTED_FORMATS: epub,azw3,mobi
+      # Author/Title (Year).epub under /books — Kavita groups by folder.
+      FILE_ORGANIZATION: organize
+      TEMPLATE_ORGANIZE: "{Author}/{Title} ({Year})"
+      UMASK: "0022"
+      MAX_CONCURRENT_DOWNLOADS: "2"
+    volumes:
+      # App config, users, request DB, mirror list. On /data → nightly PBS.
+      - ./shelfmark:/config
+      # THE WRITER for the book library. Kavita mounts the same directory
+      # read-only. create_host_path:false keeps the lab habit (and stops a
+      # typo'd path from silently creating a second "library").
+      - type: bind
+        source: /data/books
+        target: /books
+        bind:
+          create_host_path: false
+    # Healthcheck comes from the image (curl /api/health, 90 s start period).
+
+networks:
+  book_sources_net:
+    driver: bridge

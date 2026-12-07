@@ -260,6 +260,12 @@
               # account email — getting that wrong returns a plain-text "Your
               # credentials are not correct", which the widget cannot parse.)
               key: "{{HOMEPAGE_VAR_KAVITA_API_KEY}}"
+        - Reading sync:
+            icon: mdi-bookmark-check
+            href: https://progress.kaermorhen.fyi/healthcheck
+            description: KOReader progress sync for Readest (no upstream widget)
+            server: ciri
+            container: kosync
         - Suwayomi:
             icon: mdi-book-arrow-down
             href: https://sources.kaermorhen.fyi
@@ -271,6 +277,17 @@
             description: Secure Core tunnel — Suwayomi + FlareSolverr egress
             server: ciri
             container: manga-gluetun
+        - Shelfmark:
+            icon: mdi-book-search
+            href: https://book-sources.kaermorhen.fyi
+            description: book search + download, behind its own VPN (no upstream widget)
+            server: ciri
+            container: shelfmark
+        - Book VPN:
+            icon: gluetun.png
+            description: Proton tunnel — Shelfmark egress
+            server: ciri
+            container: book-gluetun
 
     - Apps:
         - Immich:

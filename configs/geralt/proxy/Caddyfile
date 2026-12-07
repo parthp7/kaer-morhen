@@ -176,7 +176,7 @@
 	}
 
 	# ---- Reading ------------------------------------------------------------
-	# All three carry their own login
+	# All five carry their own login
 	@manga host manga.kaermorhen.fyi
 	handle @manga {
 		reverse_proxy <LAN_PREFIX>.150:25600
@@ -185,6 +185,21 @@
 	@books host books.kaermorhen.fyi
 	handle @books {
 		reverse_proxy <LAN_PREFIX>.150:5000
+	}
+
+	# KOReader-protocol progress sync for Readest (books stack). Its own
+	# accounts; registration disabled. iOS needs HTTPS for this, hence the name.
+	@progress host progress.kaermorhen.fyi
+	handle @progress {
+		reverse_proxy <LAN_PREFIX>.150:7200
+	}
+
+	@booksources host book-sources.kaermorhen.fyi
+	handle @booksources {
+		# Shelfmark, published from book-gluetun's netns. Like @sources, it
+		# stops answering when that tunnel is down. Release searches can take
+		# up to 300 s; reverse_proxy has no read timeout by default, keep it so.
+		reverse_proxy <LAN_PREFIX>.150:8084
 	}
 
 	@sources host sources.kaermorhen.fyi

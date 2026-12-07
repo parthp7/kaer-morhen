@@ -1,4 +1,4 @@
-# Stack: books — EPUB library and reader (Kavita).
+# Stack: books — EPUB library (Kavita) + reading-progress sync (kosync).
 # Design + runbook: docs/proposals/011-manga-and-ebook-reading.md
 # Mirror of ciri:/data/stacks/books/compose.yaml (CLAUDE.md mirror rule).
 #
@@ -8,10 +8,9 @@
 # down` on the manga stack must not be able to take the book server with it.
 #
 # Kavita rather than Komga for books because Komga's EPUB support is built
-# around Kobo sync, which does nothing for an iPhone. Kavita is the only one
-# of the three servers with a native iOS client (Komic) that downloads text
-# EPUB *and* syncs reading progress back — the hard requirement here is
-# reading offline while travelling.
+# around Kobo sync, which does nothing for an iPhone. Kavita serves EPUBs over
+# OPDS to Readest (iOS, open source), which reads offline; reading progress
+# syncs through the kosync service below, not through Kavita.
 #
 # THE LINUXSERVER IMAGE IS DELIBERATE. The official jvmilazz0/kavita image
 # ships no PUID/PGID and runs as root; this one takes the same `jaskier`
@@ -31,9 +30,9 @@ services:
       TZ: Asia/Kolkata
     volumes:
       - ./kavita:/config
-      # READ-ONLY: Kavita is a reader. Books are added by hand (scp/rsync
-      # into /data/books), which keeps the lab's "reader apps mount the
-      # library read-only" rule intact rather than carving an exception.
+      # READ-ONLY: Kavita is a reader. Books arrive from Shelfmark (the
+      # book-sources stack, the one writer) or by hand (scp/rsync), which
+      # keeps the lab's "reader apps mount the library read-only" rule.
       # create_host_path:false is belt-and-braces here — /data is the Docker
       # data-root, so if it were missing the daemon would not be running at
       # all — but the habit is worth keeping consistent across stacks.
@@ -45,6 +44,52 @@ services:
           create_host_path: false
     ports:
       - "5000:5000"
+    networks:
+      - books_net
+
+  # KOReader-protocol progress sync for Readest (iPhone/iPad). Added because
+  # Kavita's built-in KOReader endpoint is lossy: it converts each position
+  # into its own page+paragraph model, silently drops paragraph-only
+  # positions (which is most of what Readest sends) and answers with the last
+  # one it accepted, so every device lags a few paragraphs behind (seen in
+  # Kavita's logs, 2026-12-07). kosync stores the position verbatim with a
+  # server-side timestamp, which is what "Always use latest" depends on.
+  # Kavita keeps serving the files over OPDS; only the position moves here.
+  kosync:
+    image: ghcr.io/jberlyn/kosync-dotnet:v1.6.0
+    container_name: kosync
+    restart: unless-stopped
+    # No PUID/PGID support and the image runs as root by default. An explicit
+    # user makes Kosync.db owned by jaskier, like everything else in this
+    # stack. ./kosync must exist and be owned 13000:13000 before the first up.
+    user: "${PUID:-13000}:${PGID:-13000}"
+    environment:
+      TZ: Asia/Kolkata
+      ASPNETCORE_HTTP_PORTS: "8080"
+      # Admin is only used for the /manage API (create the reading account).
+      # Re-applied on every start, so rotating it is: edit .env, up -d.
+      ADMIN_PASSWORD: ${KOSYNC_ADMIN_PASSWORD:?set KOSYNC_ADMIN_PASSWORD in .env}
+      # No self-sign-up. Accounts are created through the admin API, which
+      # ignores this flag.
+      REGISTRATION_DISABLED: "true"
+      # Logging only: real client IPs through Caddy. It does not restrict access.
+      TRUSTED_PROXIES: ${KOSYNC_TRUSTED_PROXIES:?set KOSYNC_TRUSTED_PROXIES in .env}
+      SINGLE_LINE_LOGGING: "true"
+    volumes:
+      # LiteDB file at /app/data/Kosync.db. On /data, so it is in the nightly
+      # PBS job with Kavita's own state.
+      - ./kosync:/app/data
+    ports:
+      # 7200 is the conventional KOSync port and is free on ciri; the
+      # container's 8080 would collide with qBittorrent's (published by gluetun).
+      - "7200:8080"
+    healthcheck:
+      # The runtime image is Alpine, so busybox wget is present.
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthcheck"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     networks:
       - books_net
 

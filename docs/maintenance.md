@@ -229,8 +229,8 @@ signed off**, since the previous image is half the rollback.
 | Tier | Services | Handling |
 |---|---|---|
 | 0 | nebula-sync, flaresolverr (both), searxng, alpine, mazanoke, socket-proxy, static-web-server | Bulk, one pass |
-| 1 | homepage, olivetin, seerr, bazarr, prowlarr, open-webui, ollama, couchdb (3.x), stirling-pdf, memos, suwayomi, komga, kavita | One stack at a time |
-| 2 | Immich, Paperless, Sonarr, Radarr, qBittorrent, gluetun (both), Jellyfin, Sure, n8n, Vaultwarden | Own window each |
+| 1 | homepage, olivetin, seerr, bazarr, prowlarr, open-webui, ollama, couchdb (3.x), stirling-pdf, memos, suwayomi, komga, kavita, kosync, shelfmark | One stack at a time |
+| 2 | Immich, Paperless, Sonarr, Radarr, qBittorrent, gluetun (all three), Jellyfin, Sure, n8n, Vaultwarden | Own window each |
 | 3 | postgres majors, redis 7.4→8, valkey, Immich's pg14+VectorChord | **Own proposal** — dump+restore |
 
 ### Tier-2 hard rules
@@ -258,6 +258,7 @@ signed off**, since the previous image is half the rollback.
 - **The same netns rule applies to `manga-gluetun`.** `suwayomi` and
   `manga-flaresolverr` both run on `network_mode: service:manga-gluetun`, so
   recreate all three together. `komga` and `kavita` are outside the tunnel.
+  Likewise `shelfmark` on `service:book-gluetun`: recreate the pair together.
 - **Stop the auto-fix while you work on gluetun.** `servarr-vpn-health.timer`
   triggers `servarr-vpn-remediate@`, which restarts containers. Run
   `sudo systemctl stop servarr-vpn-health.timer` first and start it again once
@@ -577,6 +578,9 @@ cannot name a version it never recorded.
 | manga | manga-flaresolverr | `ghcr.io/flaresolverr/flaresolverr:v3.5.2` | `ghcr.io/flaresolverr/flaresolverr:v3.5.0` | 0 |
 | manga | komga | `gotson/komga:1.29.2` | `gotson/komga:1.27.0` | 1 |
 | books | kavita | `lscr.io/linuxserver/kavita:version-v0.9.1.4` | — | 1 |
+| book-sources | book-gluetun | `qmcgaw/gluetun:v3.41.3` (added 2026-12-07) | — | 2 |
+| book-sources | shelfmark | `ghcr.io/calibrain/shelfmark:v1.8.0` (added 2026-12-07) | — | 1 |
+| books | kosync | `ghcr.io/jberlyn/kosync-dotnet:v1.6.0` (added 2026-12-07) | — | 1 |
 | dozzle | dozzle | `amir20/dozzle:v11.6.1` (added 2026-12-06) | — | 1 |
 | dozzle | socket-proxy | `lscr.io/linuxserver/socket-proxy:3.4.7` (added 2026-12-06) | — | 0 |
 

@@ -208,12 +208,12 @@ function renderHealth() {
 
   st = status(src("health", "docker"));
   const cs = (st.values || {}).containers || {};
-  const vpns = ["gluetun", "manga-gluetun"];
+  const vpns = ["gluetun", "manga-gluetun", "book-gluetun"];
   const bad = vpns.filter((n) => !cs[n] || cs[n].state !== "running" || cs[n].health === "unhealthy");
   out.push(tile({
     label: "VPN egress", st, level: bad.length ? "bad" : "good",
     value: st.values ? (bad.length ? "down" : "up") : "–",
-    sub: bad.length ? `down: ${bad.join(", ")}` : "gluetun · manga-gluetun",
+    sub: bad.length ? `down: ${bad.join(", ")}` : "gluetun · manga · book",
   }));
 
   $("health").innerHTML = out.join("");
