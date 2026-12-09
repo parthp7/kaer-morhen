@@ -14,7 +14,6 @@ LIB=/usr/local/lib/ops
 word=${1:-${SSH_ORIGINAL_COMMAND:-}}
 case "$word" in
   updates)   script="$LIB/updates-report.sh" ;;
-  qbit-move) script="$LIB/qbit-move-progress.sh" ;;
   media-df)  script="$LIB/media-df.sh" ;;
   *) echo "refused: ${word:-<none>}" >&2; exit 126 ;;
 esac

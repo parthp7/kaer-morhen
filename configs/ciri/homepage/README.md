@@ -71,13 +71,14 @@ from is the "Homepage theme options" artifact (2026-11-17).
   system monospace font.
 - The page has three sections, in `settings.yaml` `layout:` order:
   **Performance** (PVE nodes, PBS, media share), **Health** (Kuma, updates,
-  Pi-hole, qBit move), then **Services** (nested groups Media / Reading /
+  Pi-hole ×2), then **Services** (nested groups Media / Reading /
   Apps / Lab tools, drawn as cards with one row per app). ciri's own
   CPU/RAM/disks stay in the header `resources` widgets.
 - Threshold colours come from `highlight:` blocks in `services.yaml`: node
   CPU ≥70/85 %, node memory ≥80/90 %, PBS datastore ≥75/90 % or any failed
-  task, Kuma down ≥1. `customapi` tiles (media share, updates, qBit move)
-  can't highlight.
+  task, Kuma down ≥1. `customapi` tiles (media share, updates) can't
+  highlight. The qBit move tile was removed 2026-12-10 (see
+  [scripts/ops/README.md](../../../scripts/ops/README.md)).
 - Responsive: Homepage drops to one column under 768 px. On phones the
   header widgets pair up two per row, and the controls pill stays reachable
   without scrolling to the footer.

@@ -6,7 +6,7 @@
 #
 # Three sections (UI overhaul, 2026-11-17), styled by custom.css:
 #   Performance — how loaded the hardware is (nodes, backup server, storage)
-#   Health      — is anything wrong right now (monitors, updates, DNS, moves)
+#   Health      — is anything wrong right now (monitors, updates, DNS)
 #   Services    — the apps, as nested groups: Media / Reading / Apps / Lab tools
 # `highlight:` tints a widget value amber/red past a threshold; keys are the
 # widget's block labels (e.g. resources.cpu). customapi tiles can't highlight.
@@ -127,23 +127,6 @@
           version: 6
           url: http://{{HOMEPAGE_VAR_LAN_PREFIX}}.201
           key: "{{HOMEPAGE_VAR_PIHOLE_PASSWORD}}"
-    - qBit move:
-        icon: qbittorrent.png
-        description: move-on-completion, scratch → media share
-        widget:
-          type: customapi
-          url: http://results/qbit-move.json
-          refreshInterval: 30000
-          mappings:
-            - field: moving
-              label: moving
-              format: number
-            - field: current
-              label: current
-              format: text
-            - field: pct
-              label: done
-              format: percent
 
 - Services:
     - Media:

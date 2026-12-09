@@ -199,13 +199,6 @@ function renderHealth() {
     sub: `of ${int(v.queries)} queries blocked`,
   }));
 
-  st = status(src("health", "qbit_move")); v = st.values || {};
-  out.push(tile({
-    label: "qBit move", href: "https://qbit.kaermorhen.fyi", st, level: v.level,
-    value: v.moving ? `${v.moving} moving` : st.values ? "idle" : "–",
-    sub: v.moving ? `${v.current} · ${v.pct}%` : "scratch → media share",
-  }));
-
   st = status(src("health", "docker"));
   const cs = (st.values || {}).containers || {};
   const vpns = ["gluetun", "manga-gluetun", "book-gluetun"];

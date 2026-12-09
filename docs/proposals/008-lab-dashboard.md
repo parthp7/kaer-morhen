@@ -1,5 +1,11 @@
 # Proposal 008 — Lab dashboard: Homepage + OliveTin on ciri, Pulse on yennefer
 
+> **2026-12-10 — qBit move progress removed.** The `qbit-move` word, its
+> script, OliveTin action and Homepage tile below are historical. E4 was first
+> observed and failed: the script read the wrong folder, and a full-size
+> destination file made `du` useless anyway. Since proposal 020 capped sizes,
+> moves are short. See [scripts/ops/README.md](../../scripts/ops/README.md).
+
 - **Status**: **BUILT — designed 2026-09-02, executed 2026-09-02/03 and
   2026-09-07.** Phases A–F complete. Contract tests E1–E3 and E5–E9 passed;
   **E4 (watching a real qBittorrent move) is still unobserved** and waits for a

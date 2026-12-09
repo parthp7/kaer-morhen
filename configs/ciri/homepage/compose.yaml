@@ -108,7 +108,7 @@ services:
   dash-collector:
     build:
       context: ./dash/collector
-    image: kaermorhen/dash-collector:0.1.0     # local tag of the build; base pinned in the Dockerfile
+    image: kaermorhen/dash-collector:0.1.1     # local tag of the build; base pinned in the Dockerfile
     container_name: dash-collector
     restart: unless-stopped
     depends_on:
@@ -126,7 +126,7 @@ services:
       PIHOLE_APP_PASSWORD: ${PIHOLE_APP_PASSWORD:?set in .env}
       DASH_KUMA_PUSH_URL: ${DASH_KUMA_PUSH_URL:-}       # optional until the Kuma push monitor exists (phase 3)
     volumes:
-      - ./results:/results:ro                # OliveTin's media-df / qbit-move / updates
+      - ./results:/results:ro                # OliveTin's media-df / updates
       - ./results/dash:/out                  # ours; must exist, owned 1000:1000
       - ./dash/certs:/certs:ro               # geralt-ca.pem, yennefer-ca.pem (PVE root CAs, public)
       - /proc:/host/proc:ro                  # ciri's CPU / memory / uptime
