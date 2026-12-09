@@ -47,6 +47,7 @@ good port meanwhile (see Caveats for the manual reconnect).
 | seerr | `ghcr.io/seerr-team/seerr:v3.4.1` | `http://<CIRI_IP>:5055` | Request UI (successor to Jellyseerr — see Migration below) |
 | flaresolverr | `ghcr.io/flaresolverr/flaresolverr:v3.5.0` | `http://<CIRI_IP>:8191` | Cloudflare solver for Prowlarr indexers |
 | maintainerr | `ghcr.io/maintainerr/maintainerr:3.32.0` | `http://<CIRI_IP>:6246` · `https://maintainerr.kaermorhen.fyi` | Library cleanup over Jellyfin watch data (added 2026-11-18, see [Maintainerr](#maintainerr--library-cleanup-added-2026-11-18-proposal-016)) |
+| recyclarr | `ghcr.io/recyclarr/recyclarr:9.0.0` | — (no published port) | Syncs quality profiles, custom formats and size limits into Radarr/Sonarr (added 2026-12-09, see [Quality gates](#quality-gates-added-2026-12-09-proposal-020)) |
 
 **Audiobooks deferred:** Readarr was removed — it is EOL (frozen at 0.4.18) and its old
 WebUI login can't authenticate to qBittorrent 5.x. Audiobooks were dropped
@@ -81,12 +82,19 @@ the line together — all three matter, none is sufficient alone:
 | Setting | Value | Why |
 |---|---|---|
 | `scsi3` size | **150 G** | 4K UHD REMUX runs 60–90 G *per title*; the original 100 G was sized for "two season packs + two movies ≈ 80–120 G" |
-| `max_active_downloads` | **2** (was 3) | three concurrent REMUXes (211 G combined) filled the 100 G disk in 56 minutes on 2026-09-02 |
+| `max_active_downloads` | **5** (3 → 2 on 2026-09-02, 2 → 5 on 2026-12-09) | 2 because three concurrent REMUXes (211 G combined) filled the 100 G disk in 56 minutes. Raised to 5 once the quality gates capped grab sizes: 5 × 1080p ≤ 110 G |
 | `preallocate_all` | **on** (was off) | a torrent that does not fit now fails at 0 % within seconds, at add time. Sparse mode let it fill silently for an hour, then error *every* in-flight download at once |
 
-A Radarr/Sonarr quality or size cap was **declined deliberately** — so those
-three are the *entire* guardrail, and 150 G still cannot hold a worst-case pair
-of 4K REMUXes. Expect to hand-sequence large batches. Note `preallocate_all`
+These three were the *entire* guardrail until 2026-12-09, when the user
+reversed the earlier "no quality cap" decision. Radarr/Sonarr now refuse
+Remux/BR-DISK outright and cap sizes — see
+[Quality gates](#quality-gates-added-2026-12-09-proposal-020).
+
+With 5 slots, 1080p grabs are capped at 22 G each, so 5 × 22 = 110 G fits.
+2160p is opt-in per request and capped at 42.5 G. The disk only overflows if
+two long 4K grabs run at the same time as three long 1080p grabs (151 G). If
+that happens, preallocation fails the torrent that doesn't fit at 0 %, and you
+resume it by hand once space frees up. Note `preallocate_all`
 binds only torrents added *after* the change: libtorrent stores the storage mode
 in resume data, so anything already in flight stays sparse. Full incident:
 [storage.md](../../../docs/storage.md#incident-2026-09-02--torrent-scratch-exhausted-by-three-4k-remuxes).
@@ -105,6 +113,54 @@ Prowlarr ─(indexers, via FlareSolverr for CF sites)→ Sonarr / Radarr / Seerr
 ```
 
 ---
+
+## Quality gates (added 2026-12-09, [proposal 020](../../../docs/proposals/020-quality-gates.md))
+
+Recyclarr syncs [`recyclarr/recyclarr.yml`](recyclarr/recyclarr.yml) into Radarr
+and Sonarr daily at 04:30 IST ([`settings.yml`](recyclarr/settings.yml)).
+
+| App | Profile | Allows | Upgrades |
+|---|---|---|---|
+| Radarr | **Standard 1080p** (Seerr default) | Bluray/WEB 1080p, 720p | off |
+| Radarr | **4K opt-in** | Bluray/WEB 2160p encodes, then 1080p | on, until Bluray-2160p |
+| Sonarr | **Standard 1080p** (Seerr default) | Bluray/WEB/HDTV 1080p, 720p | off |
+
+- **No profile allows Remux, BR-DISK, HDTV-2160p, SD or CAM.** BR-DISK, LQ,
+  LQ (Release Title), 3D (Radarr), Extras and Upscaled score −10000 against a
+  minimum of 0. `4K opt-in` also rejects DV (w/o HDR fallback).
+- **Size limits, MB per minute of runtime:**
+  - Radarr: 720p 100, 1080p 130, 2160p 250. That is ≈ 15.6 / 30 G for a
+    2-hour film.
+  - Sonarr: 720p 80, 1080p WEB/HDTV 100, Bluray-1080p 130.
+  - Minimums are the TRaSH values, which reject fakes. They also reject some
+    small x265 encodes.
+- **Requesting a movie in 4K:** in Seerr's request dialog, pick `4K opt-in` from
+  the profile dropdown. Only users with Manage Requests or Advanced Requests
+  (or admin) see the dropdown. If no 2160p encode fits the limit, the movie
+  comes in at 1080p and upgrades itself later.
+- **Never bulk-assign `4K opt-in` to existing titles.** Its upgrades are on, so
+  every title with a file outside the profile would be re-downloaded.
+- **Edit the file, not the UI.** Recyclarr owns every profile, format and size
+  limit in its config, and a UI change is reverted at the next sync. After an
+  edit, scp the file to `recyclarr/` (owned 13000, mode 640) and run:
+
+  ```bash
+  docker compose exec recyclarr recyclarr sync radarr --preview   # then without --preview
+  docker compose exec recyclarr recyclarr sync sonarr --preview
+  ```
+
+  A bad config stops the server at startup, and `restart: unless-stopped` turns
+  that into a restart loop. Check `docker compose ps recyclarr` after every edit.
+- **Escape hatch:** Radarr → Interactive Search lists rejected releases with
+  their reasons, and a manual grab overrides the gates for one title.
+- **Gotchas:**
+  - With upgrades off, a profile still needs `until_quality`. Otherwise Radarr
+    and Sonarr refuse to create it: "Cutoff must be an allowed quality or group".
+  - Radarr won't delete a profile that a **Collection** still references.
+    Collections are under Movies → Collections.
+- **No Recycle Bin** is set on either app. A replaced file is deleted, not kept.
+- **Secrets:** `RECYCLARR_API_KEY`, `RADARR_API_KEY` and `SONARR_API_KEY` live in
+  `.env`, and the config reads them with `!env_var`.
 
 ## Seeding policy (added 2026-11-18, [proposal 016](../../../docs/proposals/016-maintainerr.md))
 
@@ -459,10 +515,10 @@ hardlink confirmed (not a copy). Then Jellyfin → the library → **Scan Librar
   `maintainerr.kaermorhen.fyi` A record → proxy on pihole-1, plus a Caddy host block on
   LXC 102; Homepage tile with the `maintainerr` widget (no API key, reads
   `/api/storage-metrics`).
-- **Beszel**: agents inside ciri, so all 10 servarr containers appear automatically with
+- **Beszel**: agents inside ciri, so all 11 servarr containers appear automatically with
   per-container CPU/mem/net.
-- **Backups:** these `./config` dirs, and `./maintainerr` (rules, exclusions,
-  collection history), live on ciri's `/data` disk → already covered by the
+- **Backups:** these `./config` dirs, `./maintainerr` (rules, exclusions,
+  collection history) and `./recyclarr` (config + sync state) live on ciri's `/data` disk → already covered by the
   nightly PBS `--all` job. The media on `/mnt/media` stays unbacked/disposable by design.
 
 ## Migration: Jellyseerr → Seerr (2026-08-24)

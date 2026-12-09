@@ -341,6 +341,26 @@ services:
     networks:
       - servarr_net               # sonarr:8989, radarr:7878, seerr:5055
 
+  # ---- Quality gates (proposal 020) -----------------------------------------
+  # Syncs Radarr/Sonarr profiles, custom formats and size limits from
+  # ./recyclarr/recyclarr.yml (mirrored in the repo). Rootless; no media, no
+  # published port. "If it's in the config, Recyclarr owns it": edit the file,
+  # not the *arr UI.
+  recyclarr:
+    image: ghcr.io/recyclarr/recyclarr:9.0.0
+    container_name: recyclarr
+    restart: unless-stopped
+    user: "13000:13000"
+    environment:
+      TZ: Asia/Kolkata
+      RECYCLARR_API_KEY: ${RECYCLARR_API_KEY:?set in .env}
+      RADARR_API_KEY: ${RADARR_API_KEY:?set in .env}
+      SONARR_API_KEY: ${SONARR_API_KEY:?set in .env}
+    volumes:
+      - ./recyclarr:/config
+    networks:
+      - servarr_net               # radarr:7878, sonarr:8989
+
 networks:
   servarr_net:
     driver: bridge
