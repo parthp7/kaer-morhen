@@ -925,9 +925,9 @@ design doing precisely its job — the failure was loud, local and cheap.
 | Fix | Answers |
 |---|---|
 | **DONE** — `scsi3` 100 G → 150 G, online | the immediate exhaustion. 4K REMUX at 60–90 G per title invalidates the original "two season packs + two movies ≈ 80–120 G" sizing |
-| **DONE** — `max_active_downloads` 3 → 2 | three oversized torrents occupying every slot at once |
+| **DONE** — `max_active_downloads` 3 → 2 (raised to **5** on 2026-12-09, once proposal 020 capped grab sizes) | three oversized torrents occupying every slot at once |
 | **DONE** — `preallocate_all` **on** | the 56-minute silent fill. Now fails at 0 % in seconds, at add time, on the torrent that does not fit — and only that one |
-| **DECLINED** — a Radarr/Sonarr quality or size cap | would have prevented the grab outright. The user declined it deliberately; do not re-propose. Consequently `max_active_downloads = 2` plus fail-fast preallocation are the *entire* guardrail, and 148 G still cannot hold a worst-case pair of 4K REMUXes — expect to hand-sequence large batches |
+| **DONE 2026-12-09** (declined at the time, reversed) — a Radarr/Sonarr quality and size cap, [proposal 020](proposals/020-quality-gates.md) | would have prevented the grab outright. Remux and BR-DISK are now in no profile; 2160p is opt-in per request and capped at 250 MB/min, so the worst case is two ≤ 42.5 G grabs (85 G of 148 G). Hand-sequencing is no longer needed |
 | Resume errored torrents by hand after space frees | qBittorrent's refusal to retry. There is no automatic recovery path; a stuck `error` torrent is a manual step, always |
 
 ## Incident 2026-09-02 (second) — one torrent move starved Jellyfin off the disk

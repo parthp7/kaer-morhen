@@ -1,0 +1,151 @@
+# Recyclarr — quality gates for Radarr + Sonarr (proposal 020).
+# Live path: ciri:/data/stacks/servarr/recyclarr/recyclarr.yml  (mounted at /config)
+#
+# Recyclarr's rule: "If it's in your config, Recyclarr owns it." Any change made
+# in the Radarr/Sonarr UI to a profile, custom format or size listed here is
+# reverted at the next sync. Edit THIS file, then preview + sync (README).
+#
+# Sizes are MB per minute of runtime. For a 120 / 170 min film:
+#   130 MB/min → 15.6 / 22 G      250 MB/min → 30 / 42.5 G
+# Mins come from the TRaSH guide (omitted here = guide value); they reject fakes.
+#
+# API keys come from the stack .env via compose environment — never written here.
+# trash_ids verified against TRaSH-Guides/Guides docs/json/*/cf/*.json, 2026-12-09.
+
+radarr:
+  radarr:
+    base_url: http://radarr:7878
+    api_key: !env_var RADARR_API_KEY
+
+    quality_definition:
+      type: movie
+      qualities:
+        # 720p/1080p — used by both profiles
+        - { name: WEBDL-720p,   preferred: 80,  max: 100 }
+        - { name: WEBRip-720p,  preferred: 80,  max: 100 }
+        - { name: Bluray-720p,  preferred: 80,  max: 100 }
+        - { name: WEBDL-1080p,  preferred: 100, max: 130 }
+        - { name: WEBRip-1080p, preferred: 100, max: 130 }
+        - { name: Bluray-1080p, preferred: 100, max: 130 }
+        # 2160p encodes — only "4K opt-in" allows these
+        - { name: WEBDL-2160p,  preferred: 200, max: 250 }
+        - { name: WEBRip-2160p, preferred: 200, max: 250 }
+        - { name: Bluray-2160p, preferred: 200, max: 250 }
+        # Remux-1080p / Remux-2160p / BR-DISK are in NO profile, so their sizes
+        # don't matter: they can never be grabbed automatically.
+
+    quality_profiles:
+      # The Seerr default. No upgrades: a file on disk is never replaced, which
+      # also makes it safe to move existing titles (incl. the 2160p ones) here.
+      - name: Standard 1080p
+        language: Original
+        upgrade:
+          allowed: false
+          # Radarr/Sonarr reject a profile whose cutoff isn't an allowed quality,
+          # even with upgrades off ("Cutoff must be an allowed quality or group",
+          # first sync 2026-12-09). Inert while allowed is false.
+          until_quality: Bluray-1080p
+        min_format_score: 0
+        reset_unmatched_scores:
+          enabled: true
+        qualities:
+          - name: Bluray-1080p
+          - name: WEB 1080p
+            qualities: [WEBDL-1080p, WEBRip-1080p]
+          - name: Bluray-720p
+          - name: WEB 720p
+            qualities: [WEBDL-720p, WEBRip-720p]
+
+      # Chosen per request in Seerr (Advanced Requests). Grabs the best release
+      # under the caps; if no 2160p encode fits, takes 1080p now and upgrades to
+      # 2160p automatically when one appears (decision b, 2026-12-09).
+      # Never assign existing titles to this profile (see proposal §5).
+      - name: 4K opt-in
+        language: Original
+        upgrade:
+          allowed: true
+          until_quality: Bluray-2160p
+        min_format_score: 0
+        reset_unmatched_scores:
+          enabled: true
+        qualities:
+          - name: Bluray-2160p
+          - name: WEB 2160p
+            qualities: [WEBDL-2160p, WEBRip-2160p]
+          - name: Bluray-1080p
+          - name: WEB 1080p
+            qualities: [WEBDL-1080p, WEBRip-1080p]
+
+    custom_formats:
+      # Hard rejects (score below min_format_score 0) in both profiles.
+      - trash_ids:
+          - ed38b889b31be83fda192888e2286d83 # BR-DISK
+          - 90a6f9a284dff5103f6346090e6280c8 # LQ
+          - e204b80c87be9497a8a6eaff48f72905 # LQ (Release Title)
+          - b8cd450cbfa689c0259a01d9e29ba3d6 # 3D
+          - 0a3f082873eb454bde444150b70253cc # Extras
+          - bfd8eb01832d646a0a89c4deb46f8564 # Upscaled
+        assign_scores_to:
+          - name: Standard 1080p
+            score: -10000
+          - name: 4K opt-in
+            score: -10000
+      # Dolby Vision profile 5 has no HDR10 base layer: wrong colours (green/purple)
+      # on any client without DV. Only 2160p releases carry DV.
+      - trash_ids:
+          - 923b6abef9b17f937fab56cfcf89e1f1 # DV (w/o HDR fallback)
+        assign_scores_to:
+          - name: 4K opt-in
+            score: -10000
+
+sonarr:
+  sonarr:
+    base_url: http://sonarr:8989
+    api_key: !env_var SONARR_API_KEY
+
+    # Sonarr 4.x: sizes are global (per-profile sizes are Sonarr v5 only).
+    # A 45 min episode: 100 MB/min → 4.5 G, 130 MB/min → 5.9 G.
+    quality_definition:
+      type: series
+      qualities:
+        - { name: HDTV-720p,    preferred: 60, max: 80 }
+        - { name: WEBDL-720p,   preferred: 60, max: 80 }
+        - { name: WEBRip-720p,  preferred: 60, max: 80 }
+        - { name: Bluray-720p,  preferred: 60, max: 80 }
+        - { name: HDTV-1080p,   preferred: 80, max: 100 }
+        - { name: WEBDL-1080p,  preferred: 80, max: 100 }
+        - { name: WEBRip-1080p, preferred: 80, max: 100 }
+        - { name: Bluray-1080p, preferred: 100, max: 130 }
+
+    quality_profiles:
+      # The Seerr default. No 4K for TV. No upgrades, same reasoning as Radarr.
+      - name: Standard 1080p
+        upgrade:
+          allowed: false
+          # Radarr/Sonarr reject a profile whose cutoff isn't an allowed quality,
+          # even with upgrades off ("Cutoff must be an allowed quality or group",
+          # first sync 2026-12-09). Inert while allowed is false.
+          until_quality: Bluray-1080p
+        min_format_score: 0
+        reset_unmatched_scores:
+          enabled: true
+        qualities:
+          - name: Bluray-1080p
+          - name: WEB 1080p
+            qualities: [WEBDL-1080p, WEBRip-1080p]
+          - name: HDTV-1080p
+          - name: Bluray-720p
+          - name: WEB 720p
+            qualities: [WEBDL-720p, WEBRip-720p]
+          - name: HDTV-720p
+
+    custom_formats:
+      - trash_ids:
+          - 85c61753df5da1fb2aab6f2a47426b09 # BR-DISK
+          - 9c11cd3f07101cdba90a2d81cf0e56b4 # LQ
+          - e2315f990da2e2cbfc9fa5b7a6fcfe48 # LQ (Release Title)
+          - fbcb31d8dabd2a319072b84fc0b7249c # Extras
+          - 23297a736ca77c0fc8e70f8edd7ee56c # Upscaled
+        assign_scores_to:
+          - name: Standard 1080p
+            score: -10000

@@ -1,0 +1,10 @@
+# Recyclarr server settings (proposal 020).
+# Live path: ciri:/data/stacks/servarr/recyclarr/settings.yml
+# Changes here need `docker compose restart recyclarr`.
+server:
+  schedule:
+    # Daily at 04:30 IST (the container's TZ), outside the evening watch window.
+    cron: "30 4 * * *"
+  logging:
+    # v9 logs JSON when stdout is not a terminal; text reads better in Dozzle.
+    format: text
