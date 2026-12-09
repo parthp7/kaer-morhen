@@ -18,7 +18,7 @@ hideVersion: true
 # 1 Performance, 2 Health, 3 Services. Keep these three first.
 layout:
   Performance: { style: row, columns: 4 }
-  Health:      { style: row, columns: 5 }
+  Health:      { style: row, columns: 4 }
   Services:
     style: row
     columns: 4

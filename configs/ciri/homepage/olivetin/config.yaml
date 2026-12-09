@@ -31,17 +31,9 @@ accessControlLists:
     permissions: { exec: true }
 
 # No execOnStartup: the docs don't say which pseudo-user a startup run uses
-# under ACLs, and the one-minute cron makes it unnecessary.
+# under ACLs, and the crons make it unnecessary. (The one-minute qbit-move
+# action was removed 2026-12-10, see scripts/ops/README.md.)
 actions:
-  - id: qbit-move
-    title: qBittorrent move progress
-    icon: "&#x1F4E6;"
-    shell: /scripts/collect.sh qbit-move ciri
-    timeout: 60
-    execOnCron:
-      - "* * * * *"
-    acls: [admins, cron]
-
   - id: media-df
     title: Media share free space
     icon: "&#x1F4BF;"

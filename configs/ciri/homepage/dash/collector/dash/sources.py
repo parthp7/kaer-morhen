@@ -304,12 +304,6 @@ def norm_updates(raw: dict) -> dict:
             "_updated": iso(parse_iso(req(raw, "updated")))}
 
 
-def norm_qbit_move(raw: dict) -> dict:
-    return {"moving": int(req(raw, "moving")), "current": req(raw, "current"),
-            "pct": req(raw, "pct"), "level": "good",
-            "_updated": iso(parse_iso(req(raw, "updated")))}
-
-
 def collect_file(name: str, norm: Callable[[dict], dict]) -> Callable[[Config, dict], dict]:
     def collect(cfg: Config, mem: dict) -> dict:
         with open(os.path.join(cfg.results_dir, f"{name}.json")) as f:
@@ -378,8 +372,6 @@ def registry(cfg: Config) -> List[Source]:
         Source("pihole", "health", 60, collect_pihole, close=close_pihole),
         # updates.json is written once a day (07:30) or on demand: stale after 26 h.
         Source("updates", "health", 300, collect_file("updates", norm_updates), stale_after=26 * 3600),
-        # qbit-move.json every minute.
-        Source("qbit_move", "health", 30, collect_file("qbit-move", norm_qbit_move), stale_after=180),
         Source("docker", "health", 30, collect_docker),
     ]
     return perf + health

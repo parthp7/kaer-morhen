@@ -1540,7 +1540,7 @@ has been built.
 
 ### Collateral
 
-- **47 processes in `D` state.** [`qbit-move-progress.sh`](../scripts/ops/qbit-move-progress.sh)
+- **47 processes in `D` state.** `qbit-move-progress.sh` (removed 2026-12-10)
   runs an **un-timed `du -sb`** (line 32) every 2 minutes. Against a hung mount every invocation
   blocks forever and the next one starts anyway, so they accumulated for the whole
   outage. A stuck monitor becoming its own pile-up is the fix at the top of the table
@@ -1576,7 +1576,7 @@ The `qm start` PCI-reset warning is the documented harmless one — see
 
 | Fix | Answers |
 |---|---|
-| **PENDING** — `timeout -s KILL` around the `du` in `qbit-move-progress.sh` | the 47 blocked processes. A monitor must not be able to pile up against the thing it monitors |
+| **DONE 2026-12-10** (by removal) — `qbit-move-progress.sh` and its OliveTin job are gone; see [scripts/ops/README.md](../scripts/ops/README.md) | the 47 blocked processes. A monitor must not be able to pile up against the thing it monitors. `media-df.sh` never ran `du` against the share |
 | **PENDING** — a client-side liveness check on `rpc_clnt/*/tasks` (non-empty and not draining) | the detection gap. Every existing check passed for 1 h 40 m of total outage |
 | **DONE** — this write-up, and the five-reading signature table above | the diagnosis cost. The next occurrence should be recognised in minutes, not rediscovered |
 | **OPEN** — whether the slot reduction was memory pressure on geralt, and whether headroom prevents it | the root cause, which is inferred. Until traced, a recurrence is the only thing that will settle it |

@@ -1,5 +1,8 @@
 # Proposal 014 — Custom lab dashboard: own page + collector, replacing Homepage's UI
 
+> **2026-12-10:** the *qBit move* Health tile and `qbit-move.json` mentioned below
+> were removed (see [scripts/ops/README.md](../../scripts/ops/README.md)).
+
 - **Status**: **PROPOSED — 2026-11-17.** Nothing built. The Homepage overhaul
   from the same session (`custom.css`, regrouped `services.yaml`, the
   Komga/Kavita env fix) is live and stays as the working dashboard, and as the

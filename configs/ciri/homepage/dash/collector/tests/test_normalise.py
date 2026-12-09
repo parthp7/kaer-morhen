@@ -158,10 +158,6 @@ class FilesTest(unittest.TestCase):
         self.assertEqual(v["level"], "warn")
         self.assertEqual(v["failed_hosts"], [])
 
-    def test_qbit_move(self):
-        v = S.norm_qbit_move(load("results-qbit-move.json"))
-        self.assertEqual((v["moving"], v["current"]), (0, "idle"))
-
     def test_olivetin_error_file_is_an_error(self):
         with tempfile.TemporaryDirectory() as d:
             write_json(os.path.join(d, "media-df.json"), {"error": True, "word": "media-df"})
