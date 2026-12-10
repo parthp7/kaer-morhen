@@ -7,8 +7,10 @@ and phase 4 (photos → `meteorite/photos`, restic source + repo moved) **cut
 over 2026-12-10/11 in one ciri outage, verified**; phase 5 disk setup + NFS export
 done (2026-12-11), autoheal for B pending; phase 6 (TV → B: Sonarr root
 `/data-b/library/tv`, qBit auto-TMM + per-disk categories, Jellyfin nested
-bind) **done + verified 2026-12-11**; phases 7–8 not started. Cleanup due ≈2026-12-25: destroy
-read-only `steel/photos`, remove `/mnt/backup/photos` on yennefer.
+bind) **done + verified 2026-12-11**; phase 7 (manga + books → `steel`
+over NFS, books in restic) **done + verified 2026-12-11**; phase 8 not started. Cleanup due ≈2026-12-25: destroy
+read-only `steel/photos`, remove `/mnt/backup/photos` on yennefer, TV copy
+on A, Sonarr's `/data` mount, VM 150 `scsi4` (old manga zvol), `/data/books`.
 **Hosts:** geralt (drive A, `steel`), yennefer (drive B), ciri (VM 150 — every
 consumer: Jellyfin, servarr, Immich, Suwayomi/Komga, Shelfmark/Kavita)
 
@@ -398,26 +400,53 @@ copy, not the SMR Seagate.
 
 ## 11. Phase 7 — manga + books to `steel`
 
-```bash
-zfs create -o recordsize=1M steel/manga
-zfs create steel/books
-```
-
-NFS from geralt (same export style as `/mnt/media`, `fsid=103/104`;
-`anonuid/anongid` = the PUID/PGID those stacks run as — check before
-exporting). On ciri:
-
-| Today | New mount | Stacks to change |
+| | Today | After |
 |---|---|---|
-| `/mnt/manga` = zvol `scsi4` (100 G, `silver`) | `/mnt/manga` ← `geralt:/steel/manga` (path unchanged) | `manga` (suwayomi, komga): none |
-| `/data/books` on ciri's `/data` | `/mnt/books` ← `geralt:/steel/books` | `books` (kavita), `book-sources` (shelfmark): bind source `/data/books` → `/mnt/books` |
+| Manga (2 G; Suwayomi writes, Komga reads) | zvol `scsi4` (100 G, `silver`, `backup=0`), `LABEL=manga` → `/mnt/manga` | `steel/manga` over NFS, **same `/mnt/manga`** — manga compose unchanged (its `x-manga-library` guard binds `/mnt/manga/library`) |
+| Books (3.9 M; Shelfmark writes, Kavita reads) | `/data/books` on ciri's `/data` (in nightly PBS) | `steel/books` over NFS at `/mnt/books`, files under `library/`; books + book-sources bind `/mnt/books/library` (guarded) |
 
-Copy (2 G + 4 MB) with the stacks stopped, swap the mounts, start, verify a
-chapter and a book open. Then detach `scsi4` and free its 100 G on `silver`,
-and delete `/data/books` (it leaves the PBS snapshots too).
+Every writer/reader is uid 13000, so the exports squash to 13000 like
+`/mnt/media`, over the storage bridge, with the `mountpoint` guard. SQLite
+databases (Komga, Kavita, Suwayomi, Shelfmark) stay in each stack's local
+config dir on ciri — SQLite over NFS is a corruption risk.
 
-App databases (SQLite) stay in each stack's local `./config` dir on ciri —
-SQLite over NFS is a corruption risk.
+**Backup (user, 2026-12-11):** books are hand-curated, so they join the restic
+job on geralt — `BOOKS_SOURCE=/steel/books`, a second snapshot tagged `books`
+in the same repo on drive B. Manga stays un-backed-up (re-downloadable).
+
+### Runbook (outage: manga, books, book-sources stacks only, ≈10 min)
+
+1. geralt — datasets + exports:
+   ```bash
+   zfs create -o recordsize=1M steel/manga
+   zfs create steel/books
+   mkdir /steel/manga/library /steel/books/library
+   chown 13000:13000 /steel/manga/library /steel/books/library
+   cat >> /etc/exports <<'EOF'
+   /steel/manga <STORAGE_PREFIX>.150(rw,sync,no_subtree_check,all_squash,anonuid=13000,anongid=13000,mountpoint,fsid=103)
+   /steel/books <STORAGE_PREFIX>.150(rw,sync,no_subtree_check,all_squash,anonuid=13000,anongid=13000,mountpoint,fsid=104)
+   EOF
+   exportfs -ra
+   ```
+2. ciri — stop the three stacks; mount the new exports on temporary paths and
+   copy (`-rlt`: all_squash makes every file 13000 anyway, so no chown):
+   ```bash
+   sudo mkdir -p /mnt/manga-new /mnt/books
+   sudo mount -t nfs4 -o vers=4.2 <STORAGE_PREFIX>.21:/steel/manga /mnt/manga-new
+   sudo mount -t nfs4 -o vers=4.2 <STORAGE_PREFIX>.21:/steel/books /mnt/books
+   sudo rsync -rlt --info=progress2 /mnt/manga/library/ /mnt/manga-new/library/
+   sudo rsync -rlt --info=progress2 /data/books/ /mnt/books/library/
+   ```
+3. ciri — swap fstab: `LABEL=manga …` → commented; add two NFS lines with
+   `/mnt/media`'s options; unmount zvol + temp mounts; `daemon-reload`,
+   restart `remote-fs.target`.
+4. Deploy books + book-sources compose; start all three stacks.
+5. geralt — `BOOKS_SOURCE=/steel/books` in `/etc/restic-photos.env`, install
+   the updated `restic-photos.sh`, run once.
+6. Verify: Komga chapter opens, Kavita/Readest book opens, a Suwayomi test
+   chapter lands on `steel`, restic has a `books` snapshot.
+7. ≈2 weeks later: `qm set 150 --delete scsi4` (→ unused disk, then remove)
+   frees 100 G on `silver`; delete `/data/books`.
 
 ## 12. Phase 8 — monitoring, power, docs
 

@@ -107,10 +107,12 @@ services:
       # App config, users, request DB, mirror list. On /data → nightly PBS.
       - ./shelfmark:/config
       # THE WRITER for the book library. Kavita mounts the same directory
-      # read-only. create_host_path:false keeps the lab habit (and stops a
-      # typo'd path from silently creating a second "library").
+      # read-only. Since proposal 019 it is geralt's steel/books over NFS;
+      # create_host_path:false is the missing-mount guard (library/ exists only
+      # on the real dataset) and stops a typo'd path from creating a second
+      # "library" on the root disk.
       - type: bind
-        source: /data/books
+        source: /mnt/books/library
         target: /books
         bind:
           create_host_path: false
