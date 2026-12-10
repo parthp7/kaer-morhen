@@ -17,11 +17,15 @@
 #   ran against the boot disk and marked all 20 torrents missingFiles.
 #
 # Why the two tiers are NOT symmetric (deliberate, 2026-07-28)
-#   /steel/photos  = REQUIRED. Internal SATA disk, always present, and it holds
-#                    the one irreplaceable dataset in the lab (Immich originals).
-#                    If it is not mounted, something is badly wrong and starting
-#                    ciri onto an empty share risks Immich acting on a void.
-#                    Blocking is correct: the disk is never legitimately absent.
+#   photos         = REQUIRED. Holds the one irreplaceable dataset in the lab
+#                    (Immich originals). If it is not mounted, starting ciri
+#                    onto an empty share risks Immich acting on a void.
+#                    Was /steel/photos (internal SATA, never absent). Since
+#                    proposal 019 it is /meteorite/photos on drive A — a USB
+#                    dock. Still REQUIRED, accepted trade-off: dock off at boot
+#                    = ciri does not start until the pool is imported, then
+#                    'qm start 150'. Dock is on the UPS; a stalled ciri is
+#                    loud and harmless, Immich writing into a void is not.
 #   /mnt/media     = ADVISORY. External USB disk, explicitly disposable, and it
 #                    DOES go away (bus resets, unplugs — see the jellyfin README).
 #                    ciri also runs Immich, Paperless, memos, sure and
@@ -45,6 +49,22 @@
 #   install -m 0755 vm150-require-virtiofs.sh /var/lib/vz/snippets/
 #   qm set 150 --hookscript local:snippets/vm150-require-virtiofs.sh
 #
+# Emergency / debug start WITHOUT the photos share (proposal 019)
+#   touch /run/vm150-degraded-ok && qm start 150
+#   One-shot: the hook deletes the flag when it uses it, and /run is tmpfs, so
+#   it can never outlive a reboot or silently apply to a later start. The hook
+#   creates the missing share directory EMPTY (virtiofsd needs a directory to
+#   share) and lets ciri boot. Everything that needs the data stays down by its
+#   own guard, not by this hook:
+#     immich-server — bind guard on <photos>/library (configs/ciri/immich)
+#     media stacks  — /mnt/media/library bind guards; geralt's export
+#                     `mountpoint` option refuses to serve an unimported pool
+#   Recovery: bring the dock back, `zpool import meteorite` (or reboot geralt),
+#   then a COLD restart of VM 150 (qm shutdown 150 && qm start 150) — virtiofsd
+#   pinned the empty directory and a guest-side remount cannot fix that.
+#   The empty stand-in directory is harmless: ZFS on Linux mounts over a
+#   non-empty directory (overlay=on is the default).
+#
 #   Proxmox invokes it as: <script> <vmid> <phase>
 #   phase ∈ pre-start | post-start | pre-stop | post-stop
 #   A non-zero exit during pre-start aborts the start.
@@ -54,13 +74,14 @@
 set -euo pipefail
 
 readonly VMID_EXPECTED=150
+readonly DEGRADED_FLAG=/run/vm150-degraded-ok
 
 # One entry per virtiofs mapping on VM 150:
 #   "<host dir>:<expected fstype>:<child that exists only on the real fs>:<required|advisory>"
 # The sentinel child is what separates "mounted" from "mounted but empty" and
 # from "an empty stand-in directory on the root filesystem".
 readonly SHARES=(
-  "/steel/photos:zfs:library:required"   # virtiofs0 — Immich originals (irreplaceable)
+  "/meteorite/photos:zfs:library:required"   # virtiofs0 — Immich originals (irreplaceable); /steel/photos before proposal 019
   # /mnt/media left this list with proposal 005 (2026-08-23): the media disk is
   # served to ciri over NFS now, not virtiofs, so there is no start-time inode
   # pin to guard. Its availability is autoheal's + the export `mountpoint`
@@ -76,6 +97,7 @@ main() {
   [[ "$vmid" == "$VMID_EXPECTED" ]] || exit 0
 
   local blocked=0 share dir fstype sentinel tier actual problem
+  local -a failed_dirs=()
   for share in "${SHARES[@]}"; do
     IFS=: read -r dir fstype sentinel tier <<<"$share"
     problem=""
@@ -98,7 +120,8 @@ main() {
     fi
 
     if [[ "$tier" == "required" ]]; then
-      echo "$0: REQUIRED share '$dir': $problem. Refusing to start VM $vmid." >&2
+      echo "$0: REQUIRED share '$dir': $problem." >&2
+      failed_dirs+=("$dir")
       blocked=1
     else
       echo "$0: advisory share '$dir': $problem. Starting VM $vmid anyway —" \
@@ -107,7 +130,19 @@ main() {
   done
 
   if (( blocked )); then
-    echo "$0: fix the host mount(s), then 'qm start $vmid'." >&2
+    if [[ -e "$DEGRADED_FLAG" ]]; then
+      rm -f -- "$DEGRADED_FLAG"   # one-shot, consumed before anything else
+      for dir in "${failed_dirs[@]}"; do
+        [[ -d "$dir" ]] || mkdir -p -- "$dir"
+      done
+      echo "$0: DEGRADED START of VM $vmid (flag $DEGRADED_FLAG consumed):" \
+           "sharing EMPTY stand-in(s) for ${failed_dirs[*]}. Immich and the" \
+           "media stacks stay down by their own guards. Cold-restart VM $vmid" \
+           "once the share is back." >&2
+      exit 0
+    fi
+    echo "$0: Refusing to start VM $vmid. Fix the host mount(s), then 'qm start $vmid'." >&2
+    echo "$0: Emergency/debug start without them: touch $DEGRADED_FLAG && qm start $vmid" >&2
     exit 1
   fi
 }

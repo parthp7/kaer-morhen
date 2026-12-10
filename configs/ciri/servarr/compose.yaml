@@ -19,6 +19,15 @@
 #   *arr; never split them into separate volumes there. incomplete/ is the ONLY
 #   piece allowed on a different filesystem — qBittorrent itself does that move.
 #
+#   TWO DISKS since proposal 019 — the contract holds PER DISK:
+#     movies → drive A (geralt, meteorite/media) — /mnt/media  → /data   (Radarr)
+#     TV     → drive B (yennefer, ext4 media-b)  — /mnt/media-b → /data-b (Sonarr)
+#   Sonarr's root folder is /data-b/library/tv and qBit's `tv-sonarr` category
+#   saves to /data-b/downloads/complete, so a TV import is a hardlink inside the
+#   ONE /data-b bind. A hardlink can never cross disks (or two bind mounts), so
+#   never point a category at the other app's disk. qBit's torrent management
+#   mode must be Automatic for category save paths to apply (README).
+#
 # Lab conventions: pinned image tags (verified current 2026-08-24 — bump
 # deliberately, read release notes, then `docker compose pull && up -d`),
 # container_name on every service, restart: unless-stopped, TZ=Asia/Kolkata,
@@ -64,6 +73,20 @@ x-media-guard: &media_guard
   type: bind
   source: /mnt/media/library
   target: /media-guard
+  read_only: true
+  bind:
+    create_host_path: false
+
+# Same guard for drive B (proposal 019): /mnt/media-b is an NFS automount from
+# yennefer; no B (dock off, yennefer down, export withheld by its `mountpoint`
+# option) means no /mnt/media-b/library and the container refuses to start.
+# Trade-off, accepted: services that bind B (qBittorrent, Sonarr, Bazarr) won't
+# START without it — yennefer down already means the LAN is down. Start-time
+# only; a running container is not stopped by B going away.
+x-media-b-guard: &media_b_guard
+  type: bind
+  source: /mnt/media-b/library
+  target: /media-b-guard
   read_only: true
   bind:
     create_host_path: false
@@ -154,6 +177,15 @@ services:
         target: /data/downloads/incomplete
         bind:
           create_host_path: false
+      # Drive B downloads (proposal 019) — the `tv-sonarr` category saves here,
+      # at the same path Sonarr sees, so TV imports hardlink on B. Finished TV
+      # torrents move from the NVMe scratch to B (one sequential NFS write).
+      # create_host_path:false is the guard, as above.
+      - type: bind
+        source: /mnt/media-b/downloads
+        target: /data-b/downloads
+        bind:
+          create_host_path: false
     # NB: no `ports:` and no `networks:` here — both come from gluetun.
 
   # ---- Port-forward sync: gluetun's rotating Proton port → qBittorrent ------
@@ -217,7 +249,13 @@ services:
       <<: *arr_env
     volumes:
       - ./sonarr:/config
-      - /mnt/media:/data          # identical path to qBittorrent → hardlink
+      # TV lives on drive B since proposal 019: root folder /data-b/library/tv,
+      # downloads /data-b/downloads — identical path to qBittorrent → hardlink.
+      - /mnt/media-b:/data-b
+      - *media_b_guard
+      # /data (drive A) kept until the TV switch is verified and any old TV
+      # torrents on A have aged out; then remove it and its guard.
+      - /mnt/media:/data
       - *media_guard
     ports:
       - "8989:8989"
@@ -265,8 +303,11 @@ services:
       <<: *arr_env
     volumes:
       - ./bazarr:/config
-      - /mnt/media:/data          # reads the library alongside Sonarr/Radarr
+      # Same paths as Sonarr/Radarr report them: movies /data (A), TV /data-b (B).
+      - /mnt/media:/data
       - *media_guard
+      - /mnt/media-b:/data-b
+      - *media_b_guard
     ports:
       - "6767:6767"
     networks:

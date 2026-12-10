@@ -2,7 +2,7 @@
 # (02:00, so the dump in backups/ is fresh) and after the PBS window
 # (04:00 geralt / 04:30 yennefer — don't fight PBS for yennefer's HDD).
 [Unit]
-Description=Daily restic backup of steel/photos
+Description=Daily restic backup of the Immich photos dataset
 
 [Timer]
 OnCalendar=*-*-* 05:00:00

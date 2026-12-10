@@ -1,8 +1,16 @@
 # Proposal 007 — UPS power protection for the lab
 
-- **Status**: **DECIDED, NOT YET PURCHASED (2026-08-26).** Model selected —
-  **APC Back-UPS Pro BR1000G-IN**, §5 — pending budget; buy when a good price
-  appears. Nothing bought, nothing deployed.
+- **Status**: **BR1000G-IN DROPPED (2026-11-28); partial cover deployed
+  2026-12-05.** The user decided against the BR1000G-IN (₹14.7k) and accepted a
+  revived **Luminous Pro 600VA** (2019 unit, new Exide 12 V battery, 1-yr
+  warranty) without LCD or USB — the beeping lasts as long as an outage, which
+  is usually under a minute. It powers only the two 4 TB drive docks
+  ([proposal 019](019-nas-storage-expansion.md) §12); pull-the-mains test passed.
+  The switch is still on yennefer's USB port, and the requirements in §3 remain
+  unmet for the switch and chargers. Everything below is the original 08-26
+  analysis, kept as the reference if a full UPS is reconsidered.
+- **Original status (2026-08-26):** decided, not purchased — APC Back-UPS Pro
+  BR1000G-IN, §5.
 - **Date**: 2026-08-26 (revised same day after the requirements were sharpened
   and two candidates were eliminated by hands-on inspection)
 - **Scope**: mains protection for the network switch, the two laptop nodes'
