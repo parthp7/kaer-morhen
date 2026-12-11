@@ -1,0 +1,5 @@
+# Proposal 019 — drive B on yennefer: re-mount + re-export /mnt/media-b when the
+# ext4 partition labelled media-b (re)appears after a USB re-enumeration.
+# Pairs with media-autoheal.service + /etc/default/media-autoheal
+# (MEDIA_DIR=/mnt/media-b, MEDIA_LABEL=media-b). Install to /etc/udev/rules.d/.
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="media-b", ENV{ID_FS_TYPE}=="ext4", TAG+="systemd", ENV{SYSTEMD_WANTS}+="media-autoheal.service"

@@ -1,16 +1,13 @@
 # Proposal 019 — 2 × 4 TB storage expansion: photos on two disks, media across three
 
-**Status:** DRAFT, layout revised 2026-12-09, TV/movies swapped 2026-12-10. Phase 0 (hardware + burn-in)
-**done**; phase 1 (keep-awake) **deployed 2026-12-10** on both nodes; phase 2
-(pool `meteorite`) **done 2026-12-10**; phase 3 (media → A, Seagate retired)
-and phase 4 (photos → `meteorite/photos`, restic source + repo moved) **cut
-over 2026-12-10/11 in one ciri outage, verified**; phase 5 disk setup + NFS export
-done (2026-12-11), autoheal for B pending; phase 6 (TV → B: Sonarr root
-`/data-b/library/tv`, qBit auto-TMM + per-disk categories, Jellyfin nested
-bind) **done + verified 2026-12-11**; phase 7 (manga + books → `steel`
-over NFS, books in restic) **done + verified 2026-12-11**; phase 8 not started. Cleanup due ≈2026-12-25: destroy
-read-only `steel/photos`, remove `/mnt/backup/photos` on yennefer, TV copy
-on A, Sonarr's `/data` mount, VM 150 `scsi4` (old manga zvol), `/data/books`.
+**Status:** **DONE 2026-12-11** — phases 0–8 deployed and verified live
+(burn-in 12-06; keep-awake, pool `meteorite`, movies + photos → A, TV → B,
+manga + books → `steel`, monitoring/auto-repair, docs). Layout revised 12-09,
+TV/movies swapped 12-10. **Cleanup due ≈2026-12-25:** destroy read-only
+`steel/photos` (+ `@move-019` snapshots), remove `/mnt/backup/photos` on
+yennefer, delete the TV copy on A (keep the empty `tv/` dir), drop Sonarr's
+`/data` mount + guard, detach VM 150 `scsi4` (old manga zvol), delete
+`/data/books`. Still open: §14 Q2 (photo library import route).
 **Hosts:** geralt (drive A, `steel`), yennefer (drive B), ciri (VM 150 — every
 consumer: Jellyfin, servarr, Immich, Suwayomi/Komga, Shelfmark/Kavita)
 
@@ -187,8 +184,8 @@ gets remounted (proposal 004's `media-autoheal`); ZFS **suspends** the pool and
 blocks I/O until the disk is back and `zpool clear meteorite` runs. Safer for
 data, worse for availability. The old drops came from an SMR drive on a bad
 link; neither applies to a CMR drive on a dock that did ≈24 h of full-speed
-I/O with zero resets. Phase 8 adds the counterpart: a udev rule that clears the
-pool when this drive reappears, and a monitor that counts it.
+I/O with zero resets. Phase 8 added the counterpart: `meteorite-autoclear` (udev) clears or
+imports the pool when this drive reappears; `media-link-health` counts drops.
 
 Boot: if the dock is off at boot the pool isn't imported, `/mnt/media` stays an
 empty directory, and the export's `mountpoint` option refuses to serve it.
@@ -451,20 +448,49 @@ in the same repo on drive B. Manga stays un-backed-up (re-downloadable).
 ## 12. Phase 8 — monitoring, power, docs
 
 **smartd** — explicit lines (DEVICESCAN may probe USB as plain SCSI), then
-`systemctl restart smartd` on both nodes:
+`systemctl restart smartd`: drive A done at the phase 3 cutover (replaced the
+Seagate line); drive B gets the same line before `DEVICESCAN` on yennefer:
 `/dev/disk/by-id/ata-…_<SERIAL> -d sat -a -n standby,q -W 4,45,50 -s (S/../.././03|L/../01/./04) -m <nomailer> -M exec /usr/local/bin/smartd-ntfy.sh`.
-Monthly long tests work now that both drives stay awake.
 
-**Link health** — `media-link-health.sh` resolves the disk by `ata-…` serial
-instead of `by-label/media`; one instance per drive (geralt A, yennefer B).
-Its drop counter and 5000 Mb/s check are properties of any USB dock.
+**Link health** — `media-link-health.sh` unchanged; per node via
+`/etc/default/media-link-health`: `MEDIA_LABEL=meteorite` (geralt) /
+`MEDIA_LABEL=media-b` (yennefer), both `MIN_SECTORS_KB=512`. The docks run the
+`uas` driver, whose normal `max_sectors_kb` is 512 (the Seagate's
+usb-storage sat at 1024; the USB 2.0 fallback signature is 120). Dry run
+2026-12-11: both 5000M on port 2-2, 0 drops in 24 h. (Found not deployed on
+geralt despite its README — deployed fresh for both drives here.)
 
-**Mount/export health** — `media-mount-health` / `media-export-health` gain
-`/mnt/media-b`, `/mnt/manga`, `/mnt/books`; one Kuma push monitor each.
+**Export health** — `media-export-health.sh` (expects zfs since phase 3) gets
+`/etc/default/media-export-health` on yennefer: `MEDIA_DIR=/mnt/media-b`,
+`MEDIA_FSTYPE=ext4`, `NFS_BIND_IP=<YENNEFER_IP>`.
 
-**ZFS** — udev `add` rule for `<GERALT_HDD4T_SERIAL>`: if `meteorite` is
-SUSPENDED, `zpool clear meteorite` + ntfy. Proxmox's monthly scrub covers
-`meteorite` and `steel`.
+**Mount health (ciri)** — `media-mount-health@.service/.timer` template, one
+instance per share with `/etc/media-mount-health/<name>.env`
+(`MEDIA_DIR`, `MIN_GIB`, `KUMA_URL_FILE`): `media-b` (MIN_GIB 2000),
+`manga` and `books` (MIN_GIB 100 — they share `steel`'s free space; ciri's root
+is 61 G). Each share gets a `library/.mount-health` byte-read sentinel. The
+template bakes in `TimeoutStartSec=60` and the OnCalendar + `AccuracySec=1s`
+drift fix.
+
+**Autoheal for B** — `media-autoheal.sh` generalised (`MEDIA_DIR`,
+`MEDIA_LABEL` → mount unit via `systemd-escape`, host name in alerts);
+yennefer: `/etc/default/media-autoheal` + `99-media-b-autoheal.rules`. The
+Seagate's `99-media-autoheal.rules` is deleted from the repo.
+
+**ZFS auto-recovery for A** — `meteorite-autoclear.sh` + `.service` +
+`99-meteorite-autoclear.rules` (matches `ID_FS_TYPE=zfs_member`,
+`ID_FS_LABEL=meteorite`, so no serial in the rule). On the pool's partition
+reappearing: not imported → `zpool import` + "cold-restart ciri" alert;
+SUSPENDED/DEGRADED → `zpool clear`, wait for ONLINE, `exportfs -ra`; healthy
+→ no-op. Ordered `After=zfs-import.target` so boot coldplug never races the
+normal import. Proxmox's monthly scrub covers `meteorite` and `steel`.
+
+**Beszel** — `EXTRA_FILESYSTEMS`: geralt
+`/silver__silver-zfs,/steel__steel-zfs,/mnt/media__movies-a,/meteorite/photos__photos-a`;
+yennefer `/mnt/backup__pbs-backup,/mnt/media-b__tv-b,/mnt/archive__archive-b`.
+
+**Kuma** — six new push monitors: drive A link, drive B link (600 s), drive B
+export (60 s), ciri media-b / manga / books mounts (600 s).
 
 **Power** — both docks on the revived **Luminous Pro 600VA** (new Exide 12 V
 battery, 12-05; pull-the-mains test passed). Load ≈15–20 W, ≈50 W at a joint

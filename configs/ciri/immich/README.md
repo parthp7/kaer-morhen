@@ -1,5 +1,14 @@
 # immich — photo/video library (ciri stack)
 
+> **Storage since [proposal 019](../../../docs/proposals/019-nas-storage-expansion.md) (2026-12-11):**
+> originals live on geralt's **`meteorite/photos`** (4 TB drive A, 1 T reserved;
+> was `steel/photos`), still the virtiofs dir mapping `photos` at `/mnt/photos`.
+> The VM 150 hookscript requires it (one-shot emergency override:
+> `touch /run/vm150-degraded-ok && qm start 150`), and the compose binds
+> `/mnt/photos/library` → `/photos-guard` with `create_host_path: false`, so
+> Immich refuses to start against an empty share. Backup: restic → drive B
+> `archive`. Mentions of `steel/photos` below are history.
+
 [Immich](https://immich.app) on **ciri** (VM 150), live at
 `ciri:/data/stacks/immich/`, port **2283**. Pinned at **v3.1.0** (upgraded
 2026-08-24 from v3.0.2, alongside `valkey` 9.1.0 → 9.1.1; originally deployed

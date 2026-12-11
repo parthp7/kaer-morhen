@@ -110,15 +110,19 @@ each node over SSH). Software versions re-verified 2026-09-09 (`pveversion`, `un
 |---|---|---|---|---|
 | nvme1n1 | NVMe SSD | 256 GB (238.5 GiB) | WDC PC SN520 SDAPNUW-256G | Proxmox boot drive (`pve` VG: root/swap/data-thin) |
 | nvme0n1 | NVMe SSD | 500 GB (465.8 GiB) | KINGSTON SNVSE500G | ZFS pool `silver` — guest (VM/LXC) disks |
-| sda | HDD, SATA | 1 TB (931.5 GiB) | Seagate ST1000LM049-2GH172 | ZFS pool `steel` — media/photos/dumps (see [storage.md](storage.md)) |
-| sdb/sdc¹ | HDD, USB 3.0 | 1 TB (931.5 GiB) | Seagate Backup Plus Slim (SRD00F1) | ext4 `media` at `/mnt/media` — Jellyfin library, virtiofs-shared to ciri. **See the dedicated section below — this disk is the lab's main source of unplanned outages.** |
+| sda | HDD, SATA | 1 TB (931.5 GiB) | Seagate ST1000LM049-2GH172 | ZFS pool `steel` — manga, books, dumps (see [storage.md](storage.md)) |
+| sdc² | HDD, USB 3.0 (UAS), PiBOX dock (ASMedia 174c:225c) | 4 TB (3.64 TiB) | WD Red Plus WD40EFZZ-68CPAN0 (CMR), serial `<GERALT_HDD4T_SERIAL>`, dock `<GERALT_DOCK_SERIAL>` | **Drive A** — ZFS pool `meteorite`: movies (`/mnt/media`) + Immich photos. Burn-in PASS 2026-12-06; kept awake by `disk-keepawake@` ([proposal 019](proposals/019-nas-storage-expansion.md)) |
+| ~~sdb/sdc¹~~ | HDD, USB 3.0 | 1 TB (931.5 GiB) | Seagate Backup Plus Slim (SRD00F1) | **Retired from the lab 2026-12-11** (proposal 019) — now the user's portable drive. Was ext4 `media` at `/mnt/media`, the lab's main source of unplanned outages; the section below is kept as history. |
+
+² Address drive A by `/dev/disk/by-id/ata-WDC_WD40EFZZ-68CPAN0_<GERALT_HDD4T_SERIAL>`
+(the drive's serial; `usb-*` links carry the dock's) or by pool name, never `/dev/sdX`.
 
 ¹ The device node is **not stable**: the USB bridge re-enumerates on every drop, so
 the disk has appeared as both `sdb` and `sdc`. Always address it by
 `/dev/disk/by-id/usb-Seagate_BUP_Slim_BK_<MEDIA_USB_SERIAL>-0:0` or `LABEL=media`,
 never by `/dev/sdX`.
 
-**External media disk (USB) — full catalogue**
+**External media disk (USB) — full catalogue (historical: retired 2026-12-11)**
 
 Identified 2026-08-03 while root-causing the second media outage. The two
 label numbers (`SRD00F1`, `1K9AP1-502`) identify the **external assembly only** —
@@ -280,7 +284,8 @@ targeted fix rather than new hardware.
 | Device | Type | Size | Model | Role |
 |---|---|---|---|---|
 | sdb | SSD, SATA, M.2 2280, DRAM-less | 256 GB (238.5 GiB) | EVM `EVMM2/256GB`, fw HDFEF3.4 (since 2026-11-16) | Proxmox boot drive (`pve` VG: root 69 G / swap 7.7 G / data-thin 141 G); all yennefer guest disks on `local-lvm` |
-| sda | HDD, SATA | 1 TB (931.5 GiB) | WDC WD10JPVX-60JC3T1 | ext4 `backup` at `/mnt/backup` — vzdump + future PBS datastore (see [storage.md](storage.md)) |
+| sda | HDD, SATA | 1 TB (931.5 GiB) | WDC WD10JPVX-60JC3T1 | ext4 `backup` at `/mnt/backup` — PBS datastore + vzdump (see [storage.md](storage.md)) |
+| sdc | HDD, USB 3.0 (UAS), PiBOX dock (ASMedia 174c:1153) | 4 TB (3.64 TiB) | WD Red Plus WD40EFZZ-68CPAN0 (CMR), serial `<YENNEFER_HDD4T_SERIAL>`, dock `<YENNEFER_DOCK_SERIAL>` | **Drive B** — `archive` 1 TiB (restic: photos + books) + `media-b` 2.6 TiB (TV, NFS to ciri). Burn-in PASS 2026-12-06; kept awake ([proposal 019](proposals/019-nas-storage-expansion.md)) |
 | sr0 | DVD-RW (SATA) | 1 GB (media dependent) | HP DVDRW GUE1N | Unused optical drive |
 
 Note: the boot SSD on this node is SATA (`/dev/sdb`, `ID_BUS=ata`, no NVMe controller

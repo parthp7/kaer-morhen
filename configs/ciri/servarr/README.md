@@ -1,5 +1,15 @@
 # servarr — download & import stack
 
+> **Storage since [proposal 019](../../../docs/proposals/019-nas-storage-expansion.md) (2026-12-11):**
+> two disks, one hardlink contract per disk. **Movies** — Radarr root
+> `/data/library/movies`, qBit category `radarr` → `/data/downloads/complete`, on
+> drive A (`/mnt/media`, `meteorite/media`). **TV** — Sonarr root
+> `/data-b/library/tv`, category `tv-sonarr` → `/data-b/downloads/complete`, on
+> drive B (`/mnt/media-b` from yennefer). qBit's default torrent management mode
+> is **Automatic** so category paths apply. qBit/Sonarr/Bazarr bind `/data-b` with
+> the `x-media-b-guard`. Hardlinks verified on B 2026-12-11. Seerr's Sonarr
+> default root is `/data-b/library/tv`. Sonarr keeps `/data` until cleanup ≈12-25.
+
 Automated acquisition pipeline on **ciri (VM 150)** that feeds **Jellyfin** (movies, TV).
 Torrents only, routed through a **Proton VPN** kill-switch (gluetun). Live path:
 `ciri:/data/stacks/servarr/`. (Audiobooks deferred — see note under Services.)

@@ -8,6 +8,9 @@ StartLimitBurst=5
 
 [Service]
 Type=oneshot
+# MEDIA_DIR / MEDIA_LABEL for this node's disk (proposal 019: yennefer,
+# /mnt/media-b, media-b). Optional — the script defaults to /mnt/media, media.
+EnvironmentFile=-/etc/default/media-autoheal
 ExecStart=/usr/local/sbin/media-autoheal.sh
 # fsck of the 1 TB disk after an aborted journal can take a while; the script
 # must not be killed mid-repair.

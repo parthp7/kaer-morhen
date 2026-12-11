@@ -1,0 +1,5 @@
+# Proposal 019 — drive A on geralt: when the partition carrying the `meteorite`
+# ZFS pool (re)appears, start meteorite-autoclear.service (zpool clear / import).
+# Matches by the pool name udev reads from the ZFS label, so no serial is needed.
+# Install to /etc/udev/rules.d/.
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_FS_TYPE}=="zfs_member", ENV{ID_FS_LABEL}=="meteorite", TAG+="systemd", ENV{SYSTEMD_WANTS}+="meteorite-autoclear.service"

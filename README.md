@@ -18,7 +18,7 @@
 ## Scripts
 - [scripts/maintenance/](scripts/maintenance/) — `lab-inventory.sh`, `lab-smoke.sh`, `lab-deep-check.sh`: read-only tooling run from the laptop to decide what to upgrade and to prove nothing broke afterwards
 - [scripts/monitoring/](scripts/monitoring/) — health checks feeding Uptime-Kuma push monitors, plus `smartd-ntfy.sh`, the smartd → ntfy alert handler on both nodes
-- [scripts/backup/](scripts/backup/) — `restic-photos.sh` and its systemd timers: daily backup of `steel/photos` to yennefer, with a monthly read-data verify
+- [scripts/backup/](scripts/backup/) — `restic-photos.sh` and its systemd timers: daily backup of the photos dataset (`meteorite/photos`) and `steel/books` to yennefer's drive B, with a monthly read-data verify
 - [scripts/proxmox/](scripts/proxmox/) — the media-disk udev autoheal and the VM 150 pre-start mount guard
 
 ## Proposals

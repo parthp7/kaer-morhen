@@ -1,0 +1,15 @@
+[Unit]
+Description=Clear or import the meteorite ZFS pool when drive A returns on USB
+# Proposal 019 §6/§12. Started by 99-meteorite-autoclear.rules.
+# At boot, udev coldplug fires the rule too: wait for the normal import path so
+# this never races zfs-import-cache. If boot imported the pool, the script finds
+# it healthy and exits.
+After=zfs-import.target zfs-mount.service nfs-server.service
+# Like media-autoheal: udev can fire repeatedly while the bridge re-enumerates.
+StartLimitIntervalSec=1h
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/meteorite-autoclear.sh
+TimeoutStartSec=300

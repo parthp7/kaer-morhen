@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-# media-autoheal.sh — re-mount the media USB disk after a bus re-enumeration
-#                     and refresh its NFS export.
+# media-autoheal.sh — re-mount an ext4 USB media disk after a bus
+#                     re-enumeration and refresh its NFS export.
+#
+# Generalised in proposal 019: the disk is chosen by MEDIA_DIR + MEDIA_LABEL
+# (EnvironmentFile /etc/default/media-autoheal). Deployed on yennefer for drive
+# B (LABEL=media-b, /mnt/media-b). geralt's /mnt/media is ZFS since 019 and
+# recovers via meteorite-autoclear.sh instead; the old Seagate rule is gone.
 #
 # See docs/proposals/005-nfs-media-share.md (supersedes the VM-restart half of
 # proposal 004: ciri consumes this disk over NFS now, and NFS clients recover
@@ -23,13 +28,18 @@
 #
 # Requires: findmnt + flock (util-linux), exportfs (nfs-kernel-server), curl,
 #           /etc/ntfy.topic (mode 600).
-# Env overrides: MEDIA_DIR, SENTINEL, HEALTH_FILE
+# Env overrides: MEDIA_DIR, MEDIA_LABEL, SENTINEL, HEALTH_FILE
 
 set -euo pipefail
 
 readonly MEDIA_DIR="${MEDIA_DIR:-/mnt/media}"
-readonly MOUNT_UNIT="mnt-media.mount"
-readonly DEV_LINK="/dev/disk/by-label/media"
+readonly MEDIA_LABEL="${MEDIA_LABEL:-media}"
+# The fstab mount unit for MEDIA_DIR (/mnt/media-b -> mnt-media\x2db.mount).
+MOUNT_UNIT="$(systemd-escape --path --suffix=mount "$MEDIA_DIR")"
+readonly MOUNT_UNIT
+readonly DEV_LINK="/dev/disk/by-label/$MEDIA_LABEL"
+HOST="$(hostname -s)"
+readonly HOST
 # Child that exists only on the real media filesystem — separates "mounted"
 # from "mounted but empty" and from an empty stand-in dir on pve-root.
 readonly SENTINEL="${SENTINEL:-library}"
@@ -113,7 +123,7 @@ main() {
   if ! wait_for_device; then
     err "$DEV_LINK never appeared — the disk is not on the bus"
     notify "media disk absent" "high" \
-      "$DEV_LINK did not appear within 30 s. $MEDIA_DIR is DOWN and cannot be healed automatically — check the USB cable on geralt. NFS clients on ciri are blocked until it returns."
+      "$DEV_LINK did not appear within 30 s. $MEDIA_DIR is DOWN and cannot be healed automatically — check the USB cable and dock on $HOST. NFS clients on ciri are blocked until it returns."
     exit 1
   fi
 
@@ -121,14 +131,14 @@ main() {
   if ! systemctl start "$MOUNT_UNIT"; then
     err "$MOUNT_UNIT failed to start"
     notify "media remount FAILED" "urgent" \
-      "$MOUNT_UNIT failed to start on geralt. Check 'systemctl status $MOUNT_UNIT' and 'journalctl -u systemd-fsck@*' — fsck may need a manual run. NFS clients on ciri are blocked until this is fixed."
+      "$MOUNT_UNIT failed to start on $HOST. Check 'systemctl status $MOUNT_UNIT' and 'journalctl -u systemd-fsck@*' — fsck may need a manual run. NFS clients on ciri are blocked until this is fixed."
     exit 1
   fi
 
   if ! is_readable; then
     err "$MEDIA_DIR mounted but $SENTINEL still unreadable"
     notify "media remount incomplete" "urgent" \
-      "$MEDIA_DIR mounted on geralt but $SENTINEL is still unreadable. Manual investigation needed."
+      "$MEDIA_DIR mounted on $HOST but $SENTINEL is still unreadable. Manual investigation needed."
     exit 1
   fi
   log "$MEDIA_DIR remounted and readable"
@@ -139,13 +149,13 @@ main() {
   if ! exportfs -ra; then
     err "exportfs -ra failed"
     notify "media export refresh FAILED" "urgent" \
-      "$MEDIA_DIR was remounted on geralt but 'exportfs -ra' failed — ciri's NFS clients may stay blocked. Check 'exportfs -v' and 'systemctl status nfs-server'."
+      "$MEDIA_DIR was remounted on $HOST but 'exportfs -ra' failed — ciri's NFS clients may stay blocked. Check 'exportfs -v' and 'systemctl status nfs-server'."
     exit 1
   fi
 
   log "export refreshed — media path healed end to end"
   notify "media mount healed" "default" \
-    "The media disk dropped off the bus on geralt and was automatically remounted and re-exported; NFS clients on ciri recover on their own. No action needed — but a repeat means the USB cable wants checking."
+    "$MEDIA_DIR ($MEDIA_LABEL) dropped off the bus on $HOST and was automatically remounted and re-exported; NFS clients on ciri recover on their own. No action needed — but a repeat means the USB cable wants checking."
 }
 
 main "$@"

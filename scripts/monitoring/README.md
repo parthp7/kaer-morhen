@@ -27,6 +27,20 @@ reallocated/pending sectors, error-log growth) to the shared ntfy topic.
 
 ## media-mount-health.sh
 
+**Template instances (proposal 019, 2026-12-11):** `media-mount-health@.service`
+/ `.timer` run the same script for every other share ciri consumes, one
+`/etc/media-mount-health/<name>.env` each (`MEDIA_DIR`, `MIN_GIB`,
+`KUMA_URL_FILE`): `media-b` (`/mnt/media-b`, MIN_GIB 2000), `manga`
+(`/mnt/manga`, 100) and `books` (`/mnt/books`, 100 — they share `steel`'s free
+space; ciri's root is 61 G). Each share has a `library/.mount-health` sentinel.
+The template bakes in `TimeoutStartSec=60` and the `OnCalendar` +
+`AccuracySec=1s` drift fix, so it needs neither drop-in below. The original
+`/mnt/media` unit is unchanged.
+
+**Order trap (hit 2026-12-11):** create each share's `.mount-health` *before*
+starting anything that probes it — `media-autoheal.sh` treats a missing sentinel
+as a dead disk and remounts.
+
 Uptime-Kuma **Push** monitor proving that ciri's `/mnt/media` is the real 916 GB
 USB disk and not a placeholder directory that virtiofsd pinned at VM start.
 Added 2026-07-29 after the [2026-07-27 wrong-filesystem incident](../../docs/storage.md#incident-2026-07-27--28--virtiofs-served-the-wrong-filesystem),
@@ -197,6 +211,10 @@ delay (a slow push counts too).
 
 ## media-export-health.sh
 
+Since proposal 019 it expects **zfs** on geralt (`MEDIA_FSTYPE`, default `zfs`)
+and also runs on **yennefer** for drive B via `/etc/default/media-export-health`:
+`MEDIA_DIR=/mnt/media-b`, `MEDIA_FSTYPE=ext4`, `NFS_BIND_IP=<YENNEFER_IP>`.
+
 The **server-side** half of the media-path monitor, on geralt. `media-mount-health.sh`
 on ciri sees the end-to-end truth but cannot say *where* a fault is; this one
 proves geralt is serving the real disk, so a host-only fault (disk dropped, nfsd
@@ -287,8 +305,15 @@ Four checks, first failure wins:
 4. `USB disconnect` events on the disk's port ≤ `DROP_MAX` (default **0**) in a
    rolling `WINDOW_H` (default **24**) hours
 
-- **Deployed to**: `/usr/local/bin/media-link-health.sh` on **geralt** (0755),
-  push URL in `/etc/kuma-push.media-link` (mode 600).
+- **Deployed to**: `/usr/local/bin/media-link-health.sh` on **geralt** (drive A)
+  and **yennefer** (drive B) since proposal 019 (2026-12-11), push URL in
+  `/etc/kuma-push.media-link` (mode 600) on each. Found **not** deployed on
+  geralt at that point (the Seagate-era install was gone) — redeployed fresh.
+- **Per-node disk** via `/etc/default/media-link-health` (the service's
+  `EnvironmentFile`): `MEDIA_LABEL=meteorite` (geralt) / `MEDIA_LABEL=media-b`
+  (yennefer), and **`MIN_SECTORS_KB=512`** on both — the PiBOX docks run the
+  `uas` driver, whose normal ceiling is 512; the Seagate's usb-storage sat at
+  1024, and the USB 2.0 fallback this check exists for shows as 120.
 - **Timer every 5 min**, Kuma heartbeat **600 s** — the same "push at half the
   heartbeat" rule and the same `OnCalendar` + `AccuracySec=1s` drift fix as
   `media-export-health`. Set `resend_interval` to 60 min: a monitor that reports
