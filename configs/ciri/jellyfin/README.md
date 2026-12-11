@@ -1,5 +1,12 @@
 # jellyfin — media server (ciri stack)
 
+> **Storage since [proposal 019](../../../docs/proposals/019-nas-storage-expansion.md) (2026-12-11):**
+> movies come from drive A (`meteorite/media` on geralt, NFS `fsid=101`, same
+> `/mnt/media/library` → `/media` bind); **TV comes from drive B** on yennefer
+> (`/mnt/media-b/library/tv`, NFS `fsid=102`), bound **nested over `/media/tv`**
+> so the Shows library path never changed — keep the empty `tv/` dir on drive A,
+> it is that bind's mountpoint. No B → Jellyfin refuses to start (guard).
+
 [Jellyfin](https://jellyfin.org) on **ciri** (VM 150), live at
 `ciri:/data/stacks/jellyfin/`, port **8096**. Pinned at **10.11.11**
 (released 2026-06-06).

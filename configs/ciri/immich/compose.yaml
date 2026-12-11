@@ -2,7 +2,7 @@
 # postgres-with-VectorChord).
 # Upstream release compose: https://github.com/immich-app/immich/releases/download/v3.0.2/docker-compose.yml
 # Lab adaptations: pinned image tags (digests stripped per repo policy),
-# originals on geralt's steel/photos via virtiofs (UPLOAD_LOCATION=/mnt/photos
+# originals on geralt's meteorite/photos (steel/photos before proposal 019) via virtiofs (UPLOAD_LOCATION=/mnt/photos
 # in .env), thumbs + postgres + model cache on local NVMe bind mounts,
 # TZ=Asia/Kolkata, container_names for readable docker ps, dedicated bridge
 # network. Service names `database`/`redis` are load-bearing: immich-server's
@@ -20,9 +20,21 @@ services:
     ports:
       - "2283:2283"
     volumes:
-      # Originals + encoded video + profile + DB dumps → steel/photos on
-      # geralt, mounted into the VM via virtiofs (see README).
+      # Originals + encoded video + profile + DB dumps → meteorite/photos on
+      # geralt (drive A, proposal 019), mounted into the VM via virtiofs (see README).
       - ${UPLOAD_LOCATION:?set in .env}:/data
+      # Missing-share guard (proposal 019): `library` exists only on the real
+      # photos dataset. Empty virtiofs share (dock off, or the VM 150
+      # hookscript's one-shot degraded start) → no library → Docker refuses to
+      # create the container instead of Immich running against an empty
+      # originals tree. Start-time assertion only; nothing reads it. Same
+      # pattern as servarr's x-media-guard.
+      - type: bind
+        source: ${UPLOAD_LOCATION:?set in .env}/library
+        target: /photos-guard
+        read_only: true
+        bind:
+          create_host_path: false
       # Override: thumbs are regenerable small-file random reads — keep them
       # on the local NVMe-backed disk instead of the HDD share.
       - ./thumbs:/data/thumbs

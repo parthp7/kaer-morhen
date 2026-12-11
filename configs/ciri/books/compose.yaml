@@ -16,8 +16,10 @@
 # ships no PUID/PGID and runs as root; this one takes the same `jaskier`
 # (13000) identity as every other writer in the lab.
 #
-# Unlike the manga library, /data/books IS inside the nightly PBS job: books
-# are hand-curated and not re-downloadable, where manga is. See proposal §4.
+# Books live on geralt's `steel/books` since proposal 019 (NFS at /mnt/books,
+# files under library/). They left ciri's /data, so PBS no longer sees them;
+# instead the nightly restic job on geralt backs up /steel/books to drive B
+# (tag `books`): books are hand-curated and not re-downloadable, where manga is.
 
 services:
   kavita:
@@ -33,11 +35,12 @@ services:
       # READ-ONLY: Kavita is a reader. Books arrive from Shelfmark (the
       # book-sources stack, the one writer) or by hand (scp/rsync), which
       # keeps the lab's "reader apps mount the library read-only" rule.
-      # create_host_path:false is belt-and-braces here — /data is the Docker
-      # data-root, so if it were missing the daemon would not be running at
-      # all — but the habit is worth keeping consistent across stacks.
+      # create_host_path:false is the missing-mount guard: /mnt/books is an NFS
+      # automount from geralt, present as a path even when not served; library/
+      # exists only on the real dataset, so no share => Kavita refuses to start
+      # rather than index an empty library.
       - type: bind
-        source: /data/books
+        source: /mnt/books/library
         target: /books
         read_only: true
         bind:

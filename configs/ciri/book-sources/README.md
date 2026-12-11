@@ -1,5 +1,10 @@
 # book-sources — search, request, download books (ciri stack)
 
+> **Storage since [proposal 019](../../../docs/proposals/019-nas-storage-expansion.md) (2026-12-11):**
+> Shelfmark writes to **`/mnt/books/library`** (geralt `steel/books` over NFS,
+> `fsid=104`; guarded bind), not `/data/books`. Backed up by restic (tag
+> `books`), not PBS. `/data/books` below is history.
+
 Two services on **ciri** (VM 150), live at `ciri:/data/stacks/book-sources/`:
 
 | Service | Image | Port | Name |

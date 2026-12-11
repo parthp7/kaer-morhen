@@ -1,0 +1,18 @@
+[Unit]
+# One instance per NFS share ciri consumes besides /mnt/media (proposal 019):
+#   media-mount-health@media-b  /mnt/media-b  (TV, drive B on yennefer)
+#   media-mount-health@manga    /mnt/manga    (steel/manga on geralt)
+#   media-mount-health@books    /mnt/books    (steel/books on geralt)
+# The original /mnt/media check stays the plain media-mount-health.service.
+Description=Uptime-Kuma push: ciri sees the real %i share
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# MEDIA_DIR, MIN_GIB, KUMA_URL_FILE for this share — see README.
+EnvironmentFile=/etc/media-mount-health/%i.env
+ExecStart=/usr/local/bin/media-mount-health.sh
+# Never `infinity`: a hard NFS mount blocks, and a hung oneshot stops the timer
+# firing ever again (README, "Required drop-in"). Baked in here, not a drop-in.
+TimeoutStartSec=60

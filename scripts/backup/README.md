@@ -1,6 +1,13 @@
 # backup scripts
 
-## restic-photos — steel/photos → yennefer
+## restic-photos — photos (+ books) → yennefer
+
+**Since proposal 019 (2026-12-11):** source `SOURCE=/meteorite/photos` (drive A;
+was `/steel/photos`), repo `/mnt/archive/restic-photos` on drive B's `archive`
+partition (was `/mnt/backup/photos`), plus a second snapshot per run of
+`BOOKS_SOURCE=/steel/books` (tag `books`). `forget` groups by `host,tags`, so the
+old `/steel/photos` snapshots age out inside the `immich` history instead of
+being kept forever as their own path group. Both set in `/etc/restic-photos.env`.
 
 The explicit backup job for the only irreplaceable dataset
 ([storage.md](../../docs/storage.md)): Immich originals + in-app DB dumps on
@@ -89,8 +96,9 @@ it with `curl` as the service user on the real host, not by eye.
 - **Restore drill before trusting it** (and after the real library import):
   `restic restore latest --target /tmp/restore-drill …`, compare checksums,
   delete. A backup that has never been restored is a hypothesis.
-- Capacity watchline (storage.md): yennefer's ~900G disk also carries PBS —
-  it fills before steel does once the library nears ~600–700G.
+- Capacity: the repo has its own 1 TiB `archive` partition on drive B since
+  proposal 019 (PBS stays on the internal disk), matching the 1 T reservation
+  for photos on drive A.
 
 ### Manual operations
 

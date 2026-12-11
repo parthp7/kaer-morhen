@@ -1,6 +1,6 @@
 # Jellyfin — media server, NVENC/NVDEC via the GTX 1060 passed through to ciri.
-# Lab adaptations: pinned image tag, media (read-only) from the external USB
-# HDD on geralt via virtiofs, config/cache on local NVMe, TZ=Asia/Kolkata,
+# Lab adaptations: pinned image tag, media (read-only) over NFS — movies from
+# drive A on geralt, TV from drive B on yennefer (proposal 019), config/cache on local NVMe, TZ=Asia/Kolkata,
 # dedicated bridge network (not host networking — see README).
 #
 # GPU is wired in via CDI (`devices: nvidia.com/gpu=all`), NOT the legacy
@@ -46,6 +46,20 @@ services:
       - type: bind
         source: /mnt/media/library
         target: /media
+        read_only: true
+        bind:
+          create_host_path: false
+      # TV from drive B (yennefer, proposal 019), NESTED over /media/tv on
+      # purpose: the Shows library keeps its path (/media/tv), so Jellyfin sees
+      # the same items — no library edit, no rescan-as-new, watch history
+      # untouched. Docker orders binds by target depth, so /media lands first.
+      # The empty /mnt/media/library/tv directory on drive A must stay: it is
+      # this bind's mountpoint inside the read-only /media.
+      # Same create_host_path:false guard: no B → Jellyfin refuses to start
+      # rather than show an empty Shows library and evict it from the DB.
+      - type: bind
+        source: /mnt/media-b/library/tv
+        target: /media/tv
         read_only: true
         bind:
           create_host_path: false

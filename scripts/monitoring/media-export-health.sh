@@ -8,7 +8,8 @@
 # correctly and caught even if ciri is down.
 #
 # What it checks (in order; first failure wins)
-#   1. /mnt/media is a mount point of type ext4       — not the pve-root placeholder
+#   1. /mnt/media is a mount point of type $MEDIA_FSTYPE — not the pve-root placeholder
+#      (zfs since proposal 019: meteorite/media; was ext4 on the Seagate)
 #   2. /mnt/media/library can be ENUMERATED (readdir) — reaches the backing store
 #   3. library/.mount-health can be READ (bytes)      — same sentinel file the
 #                                                       ciri monitor reads
@@ -26,11 +27,12 @@
 #   printf '%s\n' '<KUMA_PUSH_URL>' > /etc/kuma-push.media-export && chmod 600 /etc/kuma-push.media-export
 #
 # Requires: curl, findmnt (util-linux), exportfs, ss (iproute2).
-# Env overrides: MEDIA_DIR, KUMA_URL_FILE, NFS_BIND_IP
+# Env overrides: MEDIA_DIR, MEDIA_FSTYPE (default zfs), KUMA_URL_FILE, NFS_BIND_IP
 
 set -euo pipefail
 
 readonly MEDIA_DIR="${MEDIA_DIR:-/mnt/media}"
+readonly MEDIA_FSTYPE="${MEDIA_FSTYPE:-zfs}"
 readonly SENTINEL="library"
 readonly HEALTH_FILE="$MEDIA_DIR/$SENTINEL/.mount-health"
 readonly KUMA_URL_FILE="${KUMA_URL_FILE:-/etc/kuma-push.media-export}"
@@ -58,8 +60,8 @@ check() {
     echo "$MEDIA_DIR is not a mount point"
     return 1
   fi
-  if [[ "$fstype" != "ext4" ]]; then
-    echo "$MEDIA_DIR is $fstype, expected ext4"
+  if [[ "$fstype" != "$MEDIA_FSTYPE" ]]; then
+    echo "$MEDIA_DIR is $fstype, expected $MEDIA_FSTYPE"
     return 1
   fi
 
@@ -69,7 +71,7 @@ check() {
     return 1
   fi
 
-  # 3. bytes, O_DIRECT — bypass the page cache (ext4 supports it).
+  # 3. bytes, O_DIRECT — bypass the page cache (ext4 and OpenZFS ≥ 2.3 support it).
   if ! timeout 30 dd if="$HEALTH_FILE" of=/dev/null bs=4096 count=1 iflag=direct 2>/dev/null; then
     echo "cannot read $HEALTH_FILE"
     return 1
@@ -89,7 +91,7 @@ check() {
     return 1
   fi
 
-  echo "ok: $MEDIA_DIR ext4 mounted, $SENTINEL readable, exported, nfsd on ${NFS_BIND_IP:-?}:2049"
+  echo "ok: $MEDIA_DIR $MEDIA_FSTYPE mounted, $SENTINEL readable, exported, nfsd on ${NFS_BIND_IP:-?}:2049"
   return 0
 }
 

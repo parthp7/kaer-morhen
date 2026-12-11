@@ -8,22 +8,52 @@ resolved in the git-ignored `secrets.local.yaml`.
 
 ## As-built layout
 
+**Since proposal 019 (2026-12-10/11):** two WD Red Plus 4 TB (WD40EFZZ, CMR) in
+PiBOX USB docks on the Luminous UPS — drive **A** on geralt (ZFS `meteorite`:
+movies + photos), drive **B** on yennefer (ext4: TV + restic repos). The 1 TB SMR
+Seagate media disk is retired. Manga and books moved to `steel`. Both 4 TB drives
+are held awake by `disk-keepawake@<SERIAL>.service` (the dock firmware spins them
+down otherwise). Full plan, failure matrix and runbooks:
+[proposal 019](proposals/019-nas-storage-expansion.md).
+
+| Data | Lives on | Path on the host → ciri | Backup |
+|---|---|---|---|
+| Movies (+ their downloads) | A `meteorite/media` (quota 2.2 T) | `/mnt/media` → NFS `fsid=101` | none (re-downloadable) |
+| Photos (Immich originals) | A `meteorite/photos` (1 T reserved) | `/meteorite/photos` → virtiofs `photos` | restic → B `archive` |
+| TV (+ its downloads) | B `media-b` (2.6 TiB) | `/mnt/media-b` → NFS `fsid=102` (LAN) | none |
+| Manga | `steel/manga` | `/steel/manga` → NFS `fsid=103` at `/mnt/manga` | none |
+| Books | `steel/books` | `/steel/books` → NFS `fsid=104` at `/mnt/books` | restic (tag `books`) → B `archive` |
+| Guest backups | yennefer internal 1 TB | `/mnt/backup` (PBS) | — |
+
 ### geralt
 
 | Device | Backing | Configured as | Purpose |
 |---|---|---|---|
 | 256 GB NVMe (boot) | LVM `pve` VG | `local` (dir) + `local-lvm` (thin) | Proxmox root/swap; overflow/scratch guest space |
 | 500 GB NVMe (Kingston) | ZFS pool **`silver`** | `silver-guests` (zfspool) | All VM/LXC disks (docker VM etc.) |
-| 1 TB HDD (Seagate) | ZFS pool **`steel`** | datasets below | Bulk payloads + dumps |
-| 1 TB USB HDD (Seagate BUP Slim) | ext4, label `media`, `/mnt/media` | shared to ciri via **virtiofs** (`dirid=media`) | Jellyfin library — disposable, **no backup** (see below) |
+| 1 TB HDD (Seagate) | ZFS pool **`steel`** | datasets below | Manga, books, dumps |
+| 4 TB USB HDD (WD40EFZZ, drive A) | ZFS pool **`meteorite`** (ashift 12, lz4, atime off) | `meteorite/media` → `/mnt/media`, `meteorite/photos` → `/meteorite/photos` | Movies (NFS to ciri) + Immich originals (virtiofs) |
+| ~~1 TB USB HDD (Seagate BUP Slim)~~ | — | — | **Retired 2026-12-11** (019); was ext4 `media` at `/mnt/media` |
 
 `steel` datasets:
 
 | Dataset | recordsize | Purpose |
 |---|---|---|
 | ~~`steel/media`~~ | — | **Destroyed 2026-07-23** — the Jellyfin library moved to the external USB HDD (below); dataset removed once the disk was proven. |
-| `steel/photos` | 1M | Immich originals (irreplaceable — must be in backup path) |
+| ~~`steel/photos`~~ | 1M | Moved to `meteorite/photos` 2026-12-11 (019); kept **read-only** as rollback until ≈12-25 |
+| `steel/manga` | 1M | Suwayomi/Komga library, NFS `fsid=103` (019 phase 7) |
+| `steel/books` | 128K | Shelfmark/Kavita EPUBs, NFS `fsid=104` (019 phase 7) |
 | `steel/dump` | 128K (default) | `steel-dump` dir storage: vzdump, ISOs, templates |
+
+`meteorite` datasets (drive A, proposal 019):
+
+| Dataset | Properties | Purpose |
+|---|---|---|
+| `meteorite/media` | recordsize 1M, quota 2.2T, mountpoint `/mnt/media` | Movies + their downloads (Radarr's disk) |
+| `meteorite/photos` | recordsize 1M, reservation 1T | Immich originals — required by the VM 150 hookscript |
+
+On a USB drop the pool SUSPENDS; `meteorite-autoclear.service` (udev, on the
+partition returning) runs `zpool clear` or `zpool import`.
 
 `silver-guests` zvols for **ciri (VM 150)** — the one place a guest disk is
 deliberately excluded from backup:
@@ -34,6 +64,7 @@ deliberately excluded from backup:
 | scsi1 | 64 G | `/data` — Docker data-root + every stack's app data | yes |
 | scsi2 | 64 G | `/mnt/ai-models` — Ollama model weights | **no — `backup=0`** |
 | scsi3 | 150 G | `/mnt/torrents` — in-flight torrent scratch (`incomplete/`) | **no — `backup=0`** |
+| scsi4 | 100 G | ~~`/mnt/manga`~~ — retired 2026-12-11 (manga → `steel/manga`); detach ≈12-25 | **no — `backup=0`** |
 
 scsi2 was added 2026-07-31 for the AI stack ([proposal 002](proposals/002-local-ai-stack.md)).
 The `backup=0` flag is the point of it: ~29 GB of GGUF weights are
@@ -76,9 +107,14 @@ ZFS ARC capped at **2 GiB** (`/etc/modprobe.d/zfs.conf`).
 | Device | Backing | Configured as | Purpose |
 |---|---|---|---|
 | 256 GB SATA SSD (boot), EVM `EVMM2/256GB` since 2026-11-16 | LVM `pve` VG | `local` (dir) + `local-lvm` (thin) | Proxmox root/swap; **all yennefer guest disks** |
-| 1 TB HDD (WD) | ext4, label `backup`, `/mnt/backup` | `backup-dump` (dir) | vzdump target now; `/mnt/backup/pbs` reserved for PBS datastore |
+| 1 TB HDD (WD) | ext4, label `backup`, `/mnt/backup` | `backup-dump` (dir) | PBS datastore + vzdump |
+| 4 TB USB HDD (WD40EFZZ, drive B) | GPT: `archive` 1 TiB ext4 (`-m 1`) + `media-b` 2.6 TiB ext4 (`-m 0 -T largefile`) | `/mnt/archive`, `/mnt/media-b` (fstab `nofail`) | restic repo `/mnt/archive/restic-photos` (photos + books); TV over NFS v4.2 to ciri (`fsid=102`, LAN, 8 threads) |
 
-**No ZFS on yennefer** — deliberate. The disk only holds backups: PBS checksums and
+Drive B recovers from USB drops with the generalised `media-autoheal.sh`
+(`99-media-b-autoheal.rules`).
+
+**No ZFS on yennefer** — deliberate, and kept for drive B in 019 (restic
+checksums its own repo; ext4 auto-remounts after a USB drop). The disk only holds backups: PBS checksums and
 zstd-compresses its own chunks, so ZFS's checksums/compression add ~nothing, while
 ARC would eat RAM the 8 GB node can't spare. ext4 is zero-overhead and trivially
 recoverable from any live USB.

@@ -3,6 +3,10 @@ Description=Push media NFS export health to Uptime-Kuma
 
 [Service]
 Type=oneshot
+# Per-node export (proposal 019). geralt: defaults (/mnt/media, zfs, vmbr1).
+# yennefer: MEDIA_DIR=/mnt/media-b MEDIA_FSTYPE=ext4 NFS_BIND_IP=<YENNEFER_IP>
+# KUMA_URL_FILE=/etc/kuma-push.media-export-b.
+EnvironmentFile=-/etc/default/media-export-health
 ExecStart=/usr/local/bin/media-export-health.sh
 # the script's own `timeout 30`s bound the probes; this bounds everything else
 TimeoutStartSec=90

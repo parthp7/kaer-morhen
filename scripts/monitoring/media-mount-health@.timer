@@ -1,0 +1,13 @@
+[Unit]
+Description=Run media-mount-health@%i every 5 minutes
+
+[Timer]
+OnBootSec=2min
+# Wall-clock + AccuracySec=1s: the Kuma push-window drift fix (a relative timer's
+# period only ever grows, and default AccuracySec defers wakeups up to 1 min).
+OnCalendar=*:0/5:00
+AccuracySec=1s
+RandomizedDelaySec=0
+
+[Install]
+WantedBy=timers.target

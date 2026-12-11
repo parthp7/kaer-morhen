@@ -22,10 +22,11 @@ geralt's disks dying. It does **not** yet protect against yennefer's HDD dying
 (the datastore *is* that disk — PBS's own container backup lands circularly in
 it) or the house burning down. Both are closed by the planned offsite sync
 (Backblaze B2 via rclone) in the next phase. Also outside this skeleton:
-host-side data on geralt's `steel` pool (`media`, `photos`) — guests' bind
-mounts are skipped by vzdump, so `steel/photos` has its own explicit backup
-job since 2026-07-16 (photos are the only irreplaceable dataset; see
-storage.md and the "steel/photos job" section below).
+host-side data — guests' bind/virtiofs/NFS mounts are skipped by vzdump, so the
+photos dataset (`meteorite/photos` since proposal 019, `steel/photos` before) and,
+since 019, `steel/books` have their own explicit restic job (see storage.md and
+the "photos + books job" section below). Movies, TV and manga have no backup by
+design — re-downloadable.
 
 ## Build runbook
 
@@ -204,16 +205,22 @@ LXC disks are filesystem datasets that must mount, unlike VM zvols. Details in
   handled separately).
 - `silver` pool needs a mountpoint for LXC subvols (fixed 2026-07-10).
 
-## steel/photos job (built 2026-07-16)
+## photos + books job (built 2026-07-16, moved in proposal 019)
 
-The explicit job for the irreplaceable dataset: **restic on geralt** →
-SFTP repo at `yennefer:/mnt/backup/photos`, daily 05:00 IST (after
+The explicit job for the irreplaceable data: **restic on geralt** →
+SFTP repo at `yennefer:/mnt/archive/restic-photos` (drive B's `archive`
+partition since 2026-12-11; was `/mnt/backup/photos` on the internal disk —
+old copy removed ≈12-25). Two snapshots per run: `SOURCE=/meteorite/photos`
+(tag `immich`) and `BOOKS_SOURCE=/steel/books` (tag `books`); `forget` groups by
+host+tags. Daily 05:00 IST (after
 Immich's 02:00 in-app DB dump and the PBS window), retention 7d/4w/6m,
 monthly `check --read-data-subset=10%` (bit-rot detection on the ext4
 target), ntfy on failure + Uptime-Kuma push dead-man on success.
 As-built + runbook: [scripts/backup/README.md](../scripts/backup/README.md).
-Yennefer's disk now carries PBS **and** this repo — the ~600–700 G photo
-watchline from storage.md applies.
+PBS stays on yennefer's internal disk; the restic repo now has its own 1 TiB
+partition on a NAS-grade drive, so the photo library can grow into its 1 T
+reservation without crowding PBS. (Moving PBS onto drive B too was raised
+2026-12-10 and deferred.)
 
 ## Next phase (not yet built)
 

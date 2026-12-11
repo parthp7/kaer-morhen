@@ -1,5 +1,11 @@
 # manga — acquisition + library/reader (ciri stack)
 
+> **Storage since [proposal 019](../../../docs/proposals/019-nas-storage-expansion.md) (2026-12-11):**
+> `/mnt/manga` is geralt's **`steel/manga`** over NFS (`fsid=103`,
+> automount), no longer the 100 G zvol `scsi4` (detach ≈12-25). Same path and
+> `x-manga-library` guard, so the compose did not change. Not backed up
+> (re-downloadable). SQLite DBs stay local in `./komga`, `./suwayomi`.
+
 Four services on **ciri** (VM 150), live at `ciri:/data/stacks/manga/`:
 
 | Service | Image | Port | Name |

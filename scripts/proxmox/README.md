@@ -10,7 +10,12 @@ starts anyway for **advisory** ones.
 
 - **Deployed to**: `/var/lib/vz/snippets/vm150-require-virtiofs.sh` on geralt (0755)
 - **Wired via**: `qm set 150 --hookscript local:snippets/vm150-require-virtiofs.sh`
-- Tiers: `/steel/photos` **required** (Immich originals, irreplaceable).
+- Tiers: `/meteorite/photos` **required** (Immich originals, irreplaceable;
+  `/steel/photos` before proposal 019). Since 019 that is a USB dock, so ciri
+  **won't start without drive A**. Emergency/debug override, one-shot:
+  `touch /run/vm150-degraded-ok && qm start 150` — the hook consumes the flag,
+  shares an empty stand-in, and Immich + the media stacks stay down by their
+  own bind guards. Recovery: pool back, then a cold VM restart.
   `/mnt/media` left the list on 2026-08-23 — it is served over NFS now, not
   virtiofs, so there is no start-time inode pin to guard.
 
@@ -19,16 +24,27 @@ It covers `pre-start` only — it cannot see a disk that drops **while the VM
 runs**, which is what [proposal 004](../../docs/proposals/004-media-mount-self-healing.md)
 is for.
 
-## media-autoheal.sh + media-autoheal.service + 99-media-autoheal.rules
+## media-autoheal.sh + media-autoheal.service + 99-media-b-autoheal.rules
 
-Self-healing media mount. When the USB media disk re-enumerates after a bus
-drop, udev starts a oneshot service that remounts `/mnt/media` and refreshes its
-NFS export — so ciri's `hard` NFS clients unblock on their own.
+Self-healing ext4 media mount. When a USB media disk re-enumerates after a bus
+drop, udev starts a oneshot service that remounts it and refreshes its NFS
+export — so ciri's `hard` NFS clients unblock on their own.
 
-- **Deployed to** geralt: `/usr/local/sbin/media-autoheal.sh` (0755),
+**Since proposal 019 (2026-12-11)** it is generalised — `MEDIA_DIR` and
+`MEDIA_LABEL` from `/etc/default/media-autoheal`, the mount unit derived with
+`systemd-escape`, the host name in alerts — and runs on **yennefer for drive B**
+(`MEDIA_DIR=/mnt/media-b`, `MEDIA_LABEL=media-b`). geralt's copy, its
+`99-media-autoheal.rules` (Seagate, `LABEL=media`) and the Seagate itself are
+retired; geralt's `/mnt/media` is ZFS now and recovers via
+`meteorite-autoclear` (below). The `.mount-health` sentinel must exist before
+the first run — a missing sentinel reads as a dead disk and triggers a remount.
+
+- **Deployed to** yennefer: `/usr/local/sbin/media-autoheal.sh` (0755),
   `/etc/systemd/system/media-autoheal.service` (0644),
-  `/etc/udev/rules.d/99-media-autoheal.rules` (0644)
-- **Trigger**: `ACTION=="add"` on `ID_FS_LABEL=media` + `ID_FS_TYPE=ext4`.
+  `/etc/udev/rules.d/99-media-b-autoheal.rules` (0644),
+  `/etc/default/media-autoheal`
+- **Trigger**: `ACTION=="add"` on `ID_FS_LABEL=media-b` + `ID_FS_TYPE=ext4`
+  (historically `media` on geralt).
   Matching on **label, not kernel name**, is the whole point — the name changing
   (`sdb`→`sdc`→`sdd`) is the failure mode.
 - **Repair**: dead-mount detach (`umount -l`) → `systemctl start mnt-media.mount`
@@ -69,6 +85,24 @@ while autoheal insisted all was well.
 
 Verified end to end 2026-08-23 (USB unbind/bind on port `2-3`): heal completed
 in **13 s**, ciri's uptime unbroken, **zero container restarts**.
+
+## meteorite-autoclear.sh + .service + 99-meteorite-autoclear.rules
+
+Proposal 019's counterpart to autoheal for **drive A** on geralt. A ZFS pool on
+a USB disk that drops off the bus **suspends** (failmode=wait) — `/mnt/media`
+and `/meteorite/photos` block — until the disk is back and `zpool clear` runs.
+
+- **Deployed to** geralt: `/usr/local/sbin/meteorite-autoclear.sh` (0755),
+  `/etc/systemd/system/meteorite-autoclear.service` (0644),
+  `/etc/udev/rules.d/99-meteorite-autoclear.rules` (0644) — 2026-12-11.
+- **Trigger**: `ACTION=="add"` on `ID_FS_TYPE=zfs_member` +
+  `ID_FS_LABEL=meteorite` (udev reads the pool name from the ZFS label — no
+  serial in the rule).
+- **Repair**: not imported → `zpool import` + "cold-restart ciri" alert;
+  SUSPENDED/DEGRADED/UNAVAIL → `zpool clear`, wait ≤ 60 s for ONLINE,
+  `exportfs -ra`; healthy → no-op. `After=zfs-import.target`, so boot coldplug
+  never races the normal import. ntfy on every action and failure.
+- Drop **counting** is `media-link-health.sh`'s job (`MEDIA_LABEL=meteorite`).
 
 ## `nic-pcie-tune.sh` + `nic-pcie-tune.service`
 

@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-# restic-photos.sh — restic backup of /steel/photos (Immich originals +
-# in-app DB dumps) from geralt to the repo on yennefer's backup disk.
+# restic-photos.sh — restic backup of the Immich photos dataset (originals +
+# in-app DB dumps) from geralt to the repo on yennefer.
+#   Source: $SOURCE, default /steel/photos; /meteorite/photos since proposal 019.
+#   Repo:   $RESTIC_REPOSITORY; drive B's `archive` partition since proposal 019.
+#   Books:  $BOOKS_SOURCE (optional, e.g. /steel/books) — a second snapshot in
+#           the same repo, tag `books`. Hand-curated EPUBs, not re-downloadable;
+#           they left ciri's /data (PBS) for steel in proposal 019.
 #
 # Usage:  restic-photos.sh backup   # daily: backup + retention (forget --prune)
 #         restic-photos.sh check    # monthly: verify 10% of repo data end-to-end
@@ -9,7 +14,8 @@
 #
 # Deploy:   install -m 0755 restic-photos.sh /usr/local/bin/
 # Requires: /etc/restic-photos.env  (RESTIC_REPOSITORY, RESTIC_PASSWORD_FILE,
-#             optional KUMA_PUSH_URL — see restic-photos.env.example)
+#             optional SOURCE, BOOKS_SOURCE, KUMA_PUSH_URL — see
+#             restic-photos.env.example)
 #           /etc/restic-photos.pass (chmod 600; copy lives in password manager —
 #             losing it means losing the backups)
 #           /etc/ntfy.topic         (chmod 600; failure alerts, same file
@@ -18,7 +24,8 @@
 set -euo pipefail
 
 MODE="${1:?usage: restic-photos.sh backup|check}"
-SOURCE="/steel/photos"
+SOURCE="${SOURCE:-/steel/photos}"
+BOOKS_SOURCE="${BOOKS_SOURCE:-}"
 
 notify_fail() {
   local topic
@@ -34,7 +41,13 @@ trap notify_fail ERR
 case "$MODE" in
   backup)
     restic backup --tag immich "$SOURCE"
-    restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune
+    if [[ -n "$BOOKS_SOURCE" ]]; then
+      restic backup --tag books "$BOOKS_SOURCE"
+    fi
+    # --group-by host,tags (not the default host,paths): the source path moved
+    # (proposal 019), and per-path groups would keep the old path's last
+    # snapshots forever. Grouped by tag, old and new age out as one history.
+    restic forget --group-by host,tags --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune
     # Dead-man switch: Kuma alerts if this ping stops arriving — catches a
     # silently-disabled timer, which a failure-only alert never would.
     # KUMA_PUSH_URL must address Kuma by IP, never by hostname: geralt resolves

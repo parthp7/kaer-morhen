@@ -109,8 +109,9 @@ see step 7):
 
 ```bash
 systemctl edit beszel-agent   # writes .service.d/override.conf
-# geralt:    [Service]  Environment="EXTRA_FILESYSTEMS=/silver__silver-zfs,/steel__steel-zfs,/mnt/media__media-usb"
-# yennefer:  [Service]  Environment="EXTRA_FILESYSTEMS=/mnt/backup__pbs-backup"
+# geralt:    [Service]  Environment="EXTRA_FILESYSTEMS=/silver__silver-zfs,/steel__steel-zfs,/mnt/media__movies-a,/meteorite/photos__photos-a"
+# yennefer:  [Service]  Environment="EXTRA_FILESYSTEMS=/mnt/backup__pbs-backup,/mnt/media-b__tv-b,/mnt/archive__archive-b"
+# (proposal 019, 2026-12-11: the 4 TB drives A/B replaced the Seagate's /mnt/media__media-usb)
 systemctl restart beszel-agent
 ```
 
@@ -232,11 +233,13 @@ install -m 0755 smartd-ntfy.sh /usr/local/bin/smartd-ntfy.sh
 # /etc/smartd.conf — replace the default DEVICESCAN line with:
 #   DEVICESCAN -a -n standby,q -m <nomailer> -M exec /usr/local/bin/smartd-ntfy.sh
 #
-# geralt ONLY — one extra line above it for the USB media disk. DEVICESCAN
-# enumerates that enclosure as SCSI and never tries `-d sat`, so it must be
-# named explicitly, by-id (the kernel name changes across a bus drop):
-#   /dev/disk/by-id/usb-Seagate_BUP_Slim_BK_<MEDIA_USB_SERIAL>-0:0 -d sat -a -n standby,q -m <nomailer> -M exec /usr/local/bin/smartd-ntfy.sh
-# Only works because of usb-storage.quirks=0bc2:ab24:u — see hardware-inventory.md.
+# geralt AND yennefer — one extra line above it for each node's 4 TB USB
+# drive (proposal 019; replaced the Seagate line 2026-12-11). DEVICESCAN may
+# enumerate a USB enclosure as SCSI and never try `-d sat`, so name it
+# explicitly, by-id (the kernel name changes across a bus drop). Temperature
+# alerts at 45/50 °C, short test daily 03:00, long test monthly on the 1st:
+#   /dev/disk/by-id/ata-WDC_WD40EFZZ-68CPAN0_<GERALT_HDD4T_SERIAL> -d sat -a -n standby,q -W 4,45,50 -s (S/../.././03|L/../01/./04) -m <nomailer> -M exec /usr/local/bin/smartd-ntfy.sh
+#   (yennefer: same with <YENNEFER_HDD4T_SERIAL>)
 systemctl restart smartmontools
 
 # full-chain test: temporarily append " -M test" to that line, restart,
@@ -322,8 +325,8 @@ original build was silently invisible on the hub. Audited all three agents
 
 | Host | Was monitored | Added | Final `EXTRA_FILESYSTEMS` |
 |---|---|---|---|
-| geralt | `/`, `/silver`, `/steel` | **`/mnt/media`** (sdm1, 916 G SMR USB) | `/silver__silver-zfs,/steel__steel-zfs,/mnt/media__media-usb` |
-| yennefer | `/`, `/mnt/backup` | — (already complete) | `/mnt/backup__pbs-backup` |
+| geralt | `/`, `/silver`, `/steel` | **`/mnt/media`** (sdm1, 916 G SMR USB) | `/silver__silver-zfs,/steel__steel-zfs,/mnt/media__media-usb` → since 019: `…,/mnt/media__movies-a,/meteorite/photos__photos-a` |
+| yennefer | `/`, `/mnt/backup` | — (already complete) | `/mnt/backup__pbs-backup` → since 019: `…,/mnt/media-b__tv-b,/mnt/archive__archive-b` |
 | ciri | `/`, `/data` | **`/mnt/ai-models`**, **`/mnt/torrents`**, **`/mnt/photos`** | `/data__docker-data,/mnt/ai-models__ai-models,/mnt/torrents__torrents,/mnt/photos__photos` |
 
 The material gap was geralt's `/mnt/media` — the least trustworthy device in
@@ -355,6 +358,28 @@ systemctl show beszel-agent -p Environment     # effective value, drop-ins merge
 
 Verified 2026-09-02: all three agents `active`, panels up on the hub with the
 labels above.
+
+### 8. Storage monitors after proposal 019 (2026-12-11)
+
+The 4 TB drives replaced the Seagate, so the media monitors were re-pointed and
+extended. Every Kuma monitor below is a **push** monitor; scripts live in
+[scripts/monitoring/](../scripts/monitoring/README.md) and
+[scripts/proxmox/](../scripts/proxmox/README.md).
+
+| Kuma monitor | Host | Unit | What it proves |
+|---|---|---|---|
+| media export (existing) | geralt | `media-export-health.timer` (30 s) | `/mnt/media` is **zfs** `meteorite/media`, readable, exported |
+| Drive A link | geralt | `media-link-health.timer` (5 min) | `MEDIA_LABEL=meteorite`: 5000M link, `max_sectors_kb` ≥ 512, 0 USB drops / 24 h |
+| Drive B link | yennefer | `media-link-health.timer` | same for `MEDIA_LABEL=media-b` |
+| Drive B export | yennefer | `media-export-health.timer` | `/mnt/media-b` ext4, readable, exported, nfsd on yennefer's LAN IP |
+| media mount (existing) | ciri | `media-mount-health.timer` | ciri reads real bytes from `/mnt/media` |
+| ciri media-b / manga / books | ciri | `media-mount-health@{media-b,manga,books}.timer` (5 min) | ciri reads real bytes from each share |
+
+Auto-repair (ntfy on every action, no Kuma monitor of their own — the link
+monitors count the drops they hide): `meteorite-autoclear.service` on geralt
+(`zpool clear` / `import` when drive A returns), `media-autoheal.service` on
+yennefer (remount + re-export drive B). `smartd` watches both drives
+explicitly; Beszel shows usage for `movies-a`, `photos-a`, `tv-b`, `archive-b`.
 
 ## Gotchas recap
 

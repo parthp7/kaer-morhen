@@ -1,8 +1,8 @@
-# restic-photos.service — daily restic backup of steel/photos → yennefer.
+# restic-photos.service — daily restic backup of the Immich photos dataset (meteorite/photos since 019) → yennefer.
 # Deploy: install -m 0644 restic-photos.{service,timer} /etc/systemd/system/
 #         systemctl daemon-reload && systemctl enable --now restic-photos.timer
 [Unit]
-Description=restic backup of steel/photos to yennefer (Immich originals)
+Description=restic backup of the Immich photos dataset to yennefer (Immich originals)
 Wants=network-online.target
 After=network-online.target
 

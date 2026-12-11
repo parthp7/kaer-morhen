@@ -30,8 +30,9 @@
 # recommend exactly this.
 
 # Missing-mount guard, the same pattern servarr documents at length.
-# /mnt/manga is mounted `nofail`, so if the disk is absent the mountpoint
-# still exists as an empty directory on the 64 G root disk. Without
+# /mnt/manga is an NFS automount from geralt's `steel/manga` since proposal
+# 019 (was a 100 G zvol); `nofail`, so if the share is absent the mountpoint
+# still exists as a path on the 64 G root disk. Without
 # create_host_path:false, Docker's default is to CREATE the bind source and
 # Suwayomi would download a library onto the root filesystem until it filled.
 # `library/` exists only on the real filesystem => absent disk means the
