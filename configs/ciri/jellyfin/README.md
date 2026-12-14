@@ -8,8 +8,8 @@
 > it is that bind's mountpoint. No B → Jellyfin refuses to start (guard).
 
 [Jellyfin](https://jellyfin.org) on **ciri** (VM 150), live at
-`ciri:/data/stacks/jellyfin/`, port **8096**. Pinned at **10.11.11**
-(released 2026-06-06).
+`ciri:/data/stacks/jellyfin/`, port **8096**. Pinned at **12.4** (upgraded
+from 10.11.11 on 2026-11-02 — see [maintenance.md](../../../docs/maintenance.md)).
 
 Hardware transcoding via the GTX 1060 passed through to ciri
 ([gpu-passthrough.md](../../../docs/gpu-passthrough.md)). Client-side
@@ -20,8 +20,10 @@ Deployed and fully configured **2026-07-22**; verified end-to-end: container
 healthy on `10.11.11`, media disk (ext4) shared into ciri over **NFSv4.2**
 (was `virtiofs1` until 2026-08-23 — see [proposal 005](../../../docs/proposals/005-nfs-media-share.md)),
 DNS `jellyfin.kaermorhen.internal` → `<LAN_PREFIX>.150` on pihole-1, Kuma HTTP
-monitor on `:8096`, `/data` grown to 64 GB, repo mirror in sync. Auto-subtitles
-via the OpenSubtitles plugin added 2026-07-23 (see Subtitles). **Playback proven** with a test movie: Direct Play on iPhone
+monitor on `:8096`, `/data` grown to 64 GB, repo mirror in sync. Subtitles
+come from Bazarr and are auto-selected in English (see Subtitles); intros and
+credits are skippable via Intro Skipper since 2026-12-14 (see Intro and credit
+skipping). **Playback proven** with a test movie: Direct Play on iPhone
 (Swiftfin), MacBook (web), and the Samsung TV; forcing a lower quality drove a
 **full hardware NVENC transcode** (CUDA decode → `scale_cuda` → `h264_nvenc`,
 exit 0). One gotcha: the TV must connect **by IP**, not the internal hostname —
@@ -319,20 +321,64 @@ Verified 2026-07-22: `scsi1 size=64G`, `/data` 63 GB total (28 % used).
 `resize2fs` on a mounted ext4 grows online. No `growpart` step — there is no
 partition between the disk and the filesystem here.
 
-## Subtitles — auto-fetch via OpenSubtitles (added 2026-07-23)
+## Subtitles — Bazarr fetches, Jellyfin auto-selects (reworked 2026-12-14)
 
-Jellyfin downloads subtitles automatically; nothing is fetched by hand.
+**Bazarr is the only subtitle source.** Jellyfin has **no subtitle plugin**
+installed (the OpenSubtitles plugin from 2026-07-23 is gone, and the `/media`
+bind is read-only anyway). Bazarr writes `<video>.en.srt` sidecars next to each
+file; setup is in the [servarr README](../servarr/README.md#bazarr--subtitles-reworked-2026-12-14).
 
-- **Plugin**: Dashboard → Plugins → Catalog → **Open Subtitles** (v24.0.0.0
-  installed) → restart. Configured with a free **opensubtitles.com** account
-  (the plugin carries its own API key) — the account reports a **20
-  downloads/day** cap, ample for a home library.
-- **Per library** (Movies, Shows): *Manage* → **Subtitle Downloads** → pick
-  download language(s). Fetches on library scan for items missing subs, plus the
-  "Download missing subtitles" scheduled task; also on-demand per item or mid-
-  playback. Verified 2026-07-23: subtitles download and display in playback.
-- **Samsung TV**: downloaded **SRT** Direct Plays as soft subs; **ASS/SSA**
-  forces a cheap NVENC burn-in. Embedded subs in `.mkv` rips need no download.
+Two Jellyfin-side pieces make subtitles appear without touching the player:
+
+- **Per user** — *Settings → Subtitles*: preferred language **English**, mode
+  **Always**. Do this for **every** Jellyfin user. The factory mode, *Default*,
+  only turns on tracks the file flags as default/forced — Bazarr sidecars never
+  carry that flag, so they were never auto-selected. *Remember subtitle
+  selections* is not a substitute: it re-applies the last track by its stream
+  position, which differs between episodes. **Streamyfin** keeps its own
+  subtitle settings in the app; set them there too.
+- **Bazarr → Jellyfin refresh** — Bazarr's *Settings → Jellyfin* (new in 1.6)
+  points at this server with both libraries ticked and refresh *immediate*, so a
+  new sidecar shows up in Jellyfin straight away, not at the next library scan.
+
+Verified 2026-12-15: English subtitles auto-select in the web client and
+Streamyfin. Before this, only 14 sidecars existed for 289 videos (Bazarr had no
+language profile on most titles — see the servarr README).
+
+- **Samsung TV**: **SRT** Direct Plays as soft subs; **ASS/SSA** forces a cheap
+  NVENC burn-in. **PGS** (image subs from Blu-ray remuxes) forces a full video
+  transcode — if *Always* lands on a built-in PGS track, that title stops Direct
+  Playing ([jellyfin-clients.md](../../../docs/jellyfin-clients.md)).
+
+## Intro and credit skipping — Intro Skipper (added 2026-12-14)
+
+[Intro Skipper](https://github.com/intro-skipper/intro-skipper) **12.0.8.0**
+fills Jellyfin's native *Media Segments*; the skip button itself is drawn by the
+client. No compose change, no web-UI patching, nothing written to `/media` — it
+stores its data in Jellyfin's own config dir.
+
+- **Install**: *Dashboard → Plugins → Repositories → +*
+  `https://intro-skipper.org/manifest.json` (one URL for every Jellyfin version;
+  Jellyfin is served the matching release) → *Catalog → Intro Skipper* →
+  restart. Needs Jellyfin ≥ 12.4 and jellyfin-ffmpeg ≥ 7.1.3-1; the 12.4 image
+  ships 8.1.3.
+- **Settings**: *Automatically Analyze New Media* **on**; *Maximum degree of
+  parallelism* **1** (ciri is shared with the arr stack and Ollama); *Prefer
+  Chromaprint* **off** (default — chapter names first, audio fingerprint as
+  fallback); plugin-side auto-skip **off** — each user picks instead.
+- **Analysis**: scheduled task *Detect and Analyze Media Segments*, daily
+  03:00 plus on new media. The first full run (2026-12-14, from 22:32) took
+  ~3–4 min per season at ~1.6 of 6 cores — credits detection is most of that.
+  Movies get credits only. Results: *Dashboard → Plugins → Intro Skipper →
+  Timestamps*.
+- **Per user, per client**: *Settings → Playback* → bottom of *Advanced* →
+  Intro / Outro → **Skip** or **Ask to skip**.
+
+| Client | Skip works? |
+|---|---|
+| Web | yes (2026-12-14) |
+| Streamyfin (iPhone) | yes (2026-12-15) |
+| Samsung TV (jellyfin-tizen, 2026-07-20 build) | **not yet tested** — upstream lists Tizen as flaky; a client rebuild is the fix if it fails |
 
 ### Media bind: read-write → read-only (2026-07-23 → 2026-07-24)
 
@@ -348,9 +394,8 @@ but, root process or not, physically cannot modify or delete media. Sidecars sti
 the media disk (written by Bazarr), so the "subs live and die with the disposable library"
 property is kept; only the writer changed.
 
-**Operational note:** turn OFF the OpenSubtitles plugin's "save alongside media" (or disable
-the plugin) so Jellyfin doesn't attempt writes to the now read-only bind — Bazarr is the
-single subtitle writer. The `create_host_path: false` missing-mount guard is independent of
+**Operational note:** Jellyfin runs no subtitle plugin (removed by 2026-12-14), so it
+never attempts writes to the read-only bind — Bazarr is the single subtitle writer. The `create_host_path: false` missing-mount guard is independent of
 read-only and stays. Implemented by re-adding `read_only: true` to the `/media` bind.
 
 ## Troubleshooting
@@ -759,7 +804,7 @@ Optional / housekeeping only (no open build work):
 
 ## Changes vs a stock Jellyfin compose
 
-- **Image pinned** to `10.11.11` per repo pinning policy.
+- **Image pinned** to `12.4` per repo pinning policy.
 - **Bridge network + published port**, not `network_mode: host`. Host mode is
   the common upstream recommendation, but it exists for DLNA and client
   auto-discovery (UDP 7359) — neither is used here, since every client is

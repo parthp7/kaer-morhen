@@ -15,7 +15,7 @@ git-ignored `secrets.local.yaml`, see [network.md](network.md).
 
 | Device | Client | Status |
 |---|---|---|
-| iPhone | **Swiftfin** (official, App Store) | Excellent — actively developed, 4K HEVC/HDR10/DV Direct Play |
+| iPhone | **Streamyfin** (App Store) — since 2026-12-15 | Good — subtitles auto-select and intro skip both work; replaced Swiftfin, which dropped subtitles mid-playback |
 | MacBook | Web UI, or Jellyfin Media Player | Good — browser is sufficient for a laptop screen |
 | Windows PC | **Jellyfin Media Player** (official) | Good — install the app over the browser for HEVC/HDR Direct Play |
 | Samsung TV | **Jellyfin for Tizen** (official) | Sideloaded 2026-07-20; playback verified 2026-07-22 (Direct Play + NVENC transcode) — **connect by IP, not hostname** ([why](#known-tizen-client-rough-edges)) |
@@ -206,11 +206,13 @@ Two useful side results:
 
 ## Other clients
 
-- **iPhone — [Swiftfin](https://apps.apple.com/us/app/swiftfin/id1604098728)**:
-  the official iOS client (the older "Jellyfin Mobile" app is legacy).
-  v1.4.x as of early 2026, active development. Direct-plays 4K HEVC with
-  HDR10/Dolby Vision on supported iPhones. Third-party Infuse exists but
-  isn't needed.
+- **iPhone — Streamyfin** (since 2026-12-15): verified with English subtitles
+  auto-selected and Intro Skipper's skip button. It keeps its **own** subtitle
+  and audio preferences in the app, separate from the Jellyfin user profile —
+  set them there as well.
+- **iPhone — [Swiftfin](https://apps.apple.com/us/app/swiftfin/id1604098728)**
+  (official client, dropped 2026-12-15): subtitles stopped mid-playback, on top
+  of the earlier false starts. Not the client to debug against any more.
 - **MacBook**: web UI in any browser is full-featured and enough for a
   laptop. Jellyfin Media Player (official desktop app, mpv-based) available
   if codec issues ever show up. The desktop app is mid-rewrite
