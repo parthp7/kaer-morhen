@@ -48,14 +48,14 @@ good port meanwhile (see Caveats for the manual reconnect).
 | Service | Image tag | URL (from LAN) | Role |
 |---|---|---|---|
 | gluetun | `qmcgaw/gluetun:v3.41.3` | — | Proton WireGuard egress + kill-switch + port-forward |
-| qbittorrent | `lscr.io/linuxserver/qbittorrent:version-5.2.3_v2.0.14` | `http://<CIRI_IP>:8080` | Torrent client (inside gluetun's netns) |
+| qbittorrent | `lscr.io/linuxserver/qbittorrent:version-5.3.0_v2.1.2` | `http://<CIRI_IP>:8080` | Torrent client (inside gluetun's netns) |
 | qbit-port-sync | `alpine:3.21` | — | Applies gluetun's rotating Proton forwarded port to qBittorrent (in gluetun's netns) |
-| prowlarr | `lscr.io/linuxserver/prowlarr:version-2.5.2.5491` | `http://<CIRI_IP>:9696` | Indexer manager (feeds all *arr) |
-| sonarr | `lscr.io/linuxserver/sonarr:version-4.0.19.2979` | `http://<CIRI_IP>:8989` | TV |
-| radarr | `lscr.io/linuxserver/radarr:version-6.3.0.10514` | `http://<CIRI_IP>:7878` | Movies |
-| bazarr | `lscr.io/linuxserver/bazarr:version-v1.6.0` | `http://<CIRI_IP>:6767` | Subtitles for Sonarr/Radarr |
-| seerr | `ghcr.io/seerr-team/seerr:v3.4.1` | `http://<CIRI_IP>:5055` | Request UI (successor to Jellyseerr — see Migration below) |
-| flaresolverr | `ghcr.io/flaresolverr/flaresolverr:v3.5.0` | `http://<CIRI_IP>:8191` | Cloudflare solver for Prowlarr indexers |
+| prowlarr | `lscr.io/linuxserver/prowlarr:version-2.7.0.5723` | `http://<CIRI_IP>:9696` | Indexer manager (feeds all *arr) |
+| sonarr | `lscr.io/linuxserver/sonarr:version-4.0.20.3014` | `http://<CIRI_IP>:8989` | TV |
+| radarr | `lscr.io/linuxserver/radarr:version-6.4.4.10685` | `http://<CIRI_IP>:7878` | Movies |
+| bazarr | `lscr.io/linuxserver/bazarr:version-v1.6.2` | `http://<CIRI_IP>:6767` | Subtitles for Sonarr/Radarr (see [Bazarr](#bazarr--subtitles-reworked-2026-12-14)) |
+| seerr | `ghcr.io/seerr-team/seerr:v3.5.1` | `http://<CIRI_IP>:5055` | Request UI (successor to Jellyseerr — see Migration below) |
+| flaresolverr | `ghcr.io/flaresolverr/flaresolverr:v3.5.2` | `http://<CIRI_IP>:8191` | Cloudflare solver for Prowlarr indexers |
 | maintainerr | `ghcr.io/maintainerr/maintainerr:3.32.0` | `http://<CIRI_IP>:6246` · `https://maintainerr.kaermorhen.fyi` | Library cleanup over Jellyfin watch data (added 2026-11-18, see [Maintainerr](#maintainerr--library-cleanup-added-2026-11-18-proposal-016)) |
 | recyclarr | `ghcr.io/recyclarr/recyclarr:9.0.0` | — (no published port) | Syncs quality profiles, custom formats and size limits into Radarr/Sonarr (added 2026-12-09, see [Quality gates](#quality-gates-added-2026-12-09-proposal-020)) |
 
@@ -171,6 +171,55 @@ and Sonarr daily at 04:30 IST ([`settings.yml`](recyclarr/settings.yml)).
 - **No Recycle Bin** is set on either app. A replaced file is deleted, not kept.
 - **Secrets:** `RECYCLARR_API_KEY`, `RADARR_API_KEY` and `SONARR_API_KEY` live in
   `.env`, and the config reads them with `!env_var`.
+
+## Bazarr — subtitles (reworked 2026-12-14)
+
+Bazarr is the lab's **only** subtitle writer (uid 13000, sidecars `<video>.en.srt`
+next to the media). It hears about every Sonarr/Radarr import live (SignalR sync is on
+by default) and searches straight away — **but only for titles that have a language
+profile**. Until 2026-12-14 the default profiles were off, so 10 of 11 series and 25 of
+28 movies had no profile and Bazarr never searched them: 14 sidecars across 289
+videos. How Jellyfin picks the track is in the
+[Jellyfin README](../jellyfin/README.md#subtitles--bazarr-fetches-jellyfin-auto-selects-reworked-2026-12-14).
+
+All of this is Bazarr UI state (`./bazarr/config/config.yaml` + its DB), not compose.
+**Every Settings page needs *Save* at the top** — leaving the page discards edits (the
+default profiles were "set" once and silently not saved).
+
+- **Languages**: one profile, `English-profile` (en, HI not required). *Default
+  Settings* → **Series and Movies on, both `English-profile`** — this is what makes new
+  downloads automatic. Existing titles were given the profile via *Mass Edit*.
+- **Providers** (*Settings → Providers*):
+
+  | Provider | Account | Notes |
+  |---|---|---|
+  | OpenSubtitles.com | free account | 20 downloads/day; pauses itself at the cap ("DownloadLimitExceeded") and resumes |
+  | Embedded Subtitles | — | extracts text tracks already inside the file; no quota; not PGS |
+  | Gestdown | — | TV (Addic7ed proxy) |
+  | SubDL | free API key | movies + TV; carried most of the 2026-12-14 backlog |
+  | YIFY Subtitles | — | movies |
+  | AnimeTosho — the newer `animetosho_xyz` entry | AniDB client (below) | anime; looks up by AniDB episode id |
+
+  **AnimeTosho: use the newer entry, not the legacy one.** The legacy `animetosho`
+  provider calls `feed.animetosho.org`, which no longer resolves anywhere (NXDOMAIN on
+  public resolvers too, checked 2026-12-15) — it fails and is throttled every 10
+  minutes. The newer entry calls `feed.animetosho.xyz`, which redirects (308) to
+  `feed.animetosho.net`.
+- **AniDB** (needed by AnimeTosho): register an **HTTP API** client on anidb.net and put
+  its **client name** (lowercase; not a URL, not the project name) and **integer
+  version** into Bazarr's AniDB settings. No AniDB login goes into Bazarr. AniDB bans
+  clients above ~1 request / 2 s — don't hammer manual searches.
+- **Jellyfin** (*Settings → Jellyfin*, new in 1.6): server URL + API key, both
+  libraries ticked, update after download, refresh *immediate*.
+- **Upgrades**: *upgrade subs* on (7 days), so a hearing-impaired `.en.hi.srt` may later
+  be replaced by a plain one.
+
+Backlog result (2026-12-14/15): 248 wanted episodes + 19 movies → everything except the
+anime *Overflow*, which needed AnimeTosho; its first episodes then fetched at ~94 %
+score.
+
+**Still to verify:** one real new download going import → Bazarr → sidecar → Jellyfin
+with no manual step.
 
 ## Seeding policy (added 2026-11-18, [proposal 016](../../../docs/proposals/016-maintainerr.md))
 
@@ -484,8 +533,9 @@ must lose all connectivity, proving no fall-back to the home line:
   use the IP not the container name), then connect Radarr `http://radarr:7878` and
   Sonarr `http://sonarr:8989`.
 - Bazarr: Settings → connect Sonarr `http://sonarr:8989` and Radarr `http://radarr:7878`;
-  add subtitle providers (OpenSubtitles etc.) and languages. Complements Jellyfin's own
-  OpenSubtitles plugin — pick one as primary to avoid duplicate sidecars.
+  then languages, default profiles and providers as in
+  [Bazarr — subtitles](#bazarr--subtitles-reworked-2026-12-14). Bazarr is the only
+  subtitle writer; Jellyfin runs no subtitle plugin.
 
 ### 9. Verify a real hardlink import
 Grab one small item in Sonarr/Radarr. After it imports:
