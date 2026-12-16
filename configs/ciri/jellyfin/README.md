@@ -341,8 +341,8 @@ Two Jellyfin-side pieces make subtitles appear without touching the player:
   points at this server with both libraries ticked and refresh *immediate*, so a
   new sidecar shows up in Jellyfin straight away, not at the next library scan.
 
-Verified 2026-12-15: English subtitles auto-select in the web client and
-Streamyfin. Before this, only 14 sidecars existed for 289 videos (Bazarr had no
+Verified 2026-12-15 in the web client and Streamyfin, and 2026-12-16 on the
+Samsung TV: English subtitles auto-select, and stay on for the next episode. Before this, only 14 sidecars existed for 289 videos (Bazarr had no
 language profile on most titles — see the servarr README).
 
 - **Samsung TV**: **SRT** Direct Plays as soft subs; **ASS/SSA** forces a cheap
@@ -378,7 +378,7 @@ stores its data in Jellyfin's own config dir.
 |---|---|
 | Web | yes (2026-12-14) |
 | Streamyfin (iPhone) | yes (2026-12-15) |
-| Samsung TV (jellyfin-tizen, 2026-07-20 build) | **not yet tested** — upstream lists Tizen as flaky; a client rebuild is the fix if it fails |
+| Samsung TV (jellyfin-tizen, 2026-07-20 build) | yes — button shows and skips (2026-12-16); no client rebuild needed |
 
 ### Media bind: read-write → read-only (2026-07-23 → 2026-07-24)
 
