@@ -224,6 +224,11 @@ reservation without crowding PBS. (Moving PBS onto drive B too was raised
 
 ## Next phase (not yet built)
 
+Provider options, sizing, privacy and reliability were evaluated on 2026-12-10
+in [offsite-backup-options.md](offsite-backup-options.md). Hetzner Storage Box
+came out cheapest, ahead of B2. The PBS datastore is **not** client-side
+encrypted, so it must be encrypted before any upload. Nothing is decided yet.
+
 - **Offsite**: rclone sync of the PBS datastore → Backblaze B2, nightly timer —
   closes the "yennefer HDD dies" and disaster gaps.
 - **Photos offsite**: second restic repo on B2 (`restic copy`; init with
