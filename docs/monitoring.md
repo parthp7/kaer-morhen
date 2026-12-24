@@ -122,6 +122,31 @@ bare paths and no labels. ciri's agent carries its own list — see
 Temperatures (coretemp) and the SMART tab appeared without extra packages.
 PVE ships smartmontools, and no lm-sensors is needed on this hardware.
 
+**geralt: the Kingston's "Sensor 2" is hidden (2026-12-25).** The SNVSE500G
+(`silver`) reports a flat ~72 °C on its second sensor whatever the load. The value
+comes from the drive's firmware, so it can't be fixed on the host. Beszel's
+headline temperature is the hottest sensor, so geralt never showed below ~73 °C.
+A separate drop-in filters it out:
+
+```bash
+cat > /etc/systemd/system/beszel-agent.service.d/sensors.conf <<'EOF'
+[Service]
+Environment="SENSORS=-nvme_sensor_2"
+EOF
+systemctl daemon-reload && systemctl restart beszel-agent
+```
+
+- The leading `-` makes the list a blacklist; without it, `SENSORS` is a whitelist
+  and every other sensor disappears.
+- Verified in the hub's data: `nvme_sensor_2` stopped, the other 11 sensors kept
+  reporting, and the headline dropped from ~73 °C to 63 °C. The headline is still
+  the hottest sensor, which is now usually the PCH rather than the CPU.
+- To undo it, delete the drop-in, then `daemon-reload` and restart the agent.
+- The drive's NVMe error-log count is high (~474,000 on 2026-12-25). The entries
+  checked were all `Invalid Field in Command`, probably from monitoring reading
+  min/max limits the drive doesn't support. The filter runs after the read, so it
+  won't stop the count. Watch media errors (0) instead.
+
 **SMART data needs capabilities (fixed 2026-11-17).** The SMART tab was empty on
 both nodes for a long time. The agent runs as the unprivileged `beszel` user, and
 membership of the `disk` group only lets it open the drives. Reading SMART needs
