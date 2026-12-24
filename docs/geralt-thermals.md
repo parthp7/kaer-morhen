@@ -50,6 +50,8 @@ All data was gathered read-only.
 - **Useless sensors**: yennefer's `acpitz` reads a flat 27.8 °C, and
   geralt's Kingston "Sensor 2" reads a flat ~72 °C. Neither changes with load,
   so neither tells us anything (yennefer's is no proxy for room temperature).
+  Sensor 2 has been hidden in Beszel since 2026-12-25; see
+  [monitoring.md](monitoring.md).
 
 ## 2. The workload is light
 
