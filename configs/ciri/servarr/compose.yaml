@@ -121,6 +121,11 @@ services:
       # The forwarded port is applied to qBittorrent by the qbit-port-sync sidecar
       # (a durable poll — Proton rotates the port, so a one-shot up-command here
       # didn't hold). See that service and the README.
+      # HTTP proxy on gluetun:8888 so Prowlarr can send ONLY ISP-blocked indexers
+      # (Nyaa) through the VPN; everything else stays direct. It has no auth, so
+      # it is deliberately NOT under `ports:` — reachable from servarr_net only.
+      # Not a kill-switch: it covers just the requests an app sends to it.
+      HTTPPROXY: "on"
     networks:
       - servarr_net
 
