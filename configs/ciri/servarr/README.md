@@ -27,7 +27,8 @@ Deployed and serving TV + Movies. Verified:
   inode across `/data/downloads/complete/…` and `/data/library/tv/…`, link count 2, `664`,
   owned by `jaskier`). `/data` is a single NFSv4.2 mount backed by one ext4
   filesystem on geralt (was virtiofs until 2026-08-23).
-- **Indexers** — 1337x (via FlareSolverr proxy) + The Pirate Bay. **Root folders** set:
+- **Indexers** (2026-12-25) — Nyaa.si (via the gluetun `vpn` proxy), Knaben, The Pirate Bay,
+  EZTV, YTS. 1337x is disabled (see step 7). **Root folders** set:
   Sonarr `/data/library/tv`, Radarr `/data/library/movies`. Prowlarr app-sync live.
 - **FlareSolverr ✓** up on `:8191`.
 - **Missing-mount guards ✓** (2026-07-29) — qBittorrent and the \*arr now refuse to start
@@ -518,10 +519,27 @@ must lose all connectivity, proving no fall-back to the home line:
   Security). Prowlarr then pushes indexers to both.
 - **FlareSolverr proxy** (for Cloudflare-protected indexers): Prowlarr → Settings → Indexers
   → **Proxies** → `+` → **FlareSolverr**, Host `http://flaresolverr:8191`, Tags e.g.
-  `flaresolverr`. Then on each indexer that needs it (e.g. 1337x), add the same tag so
-  Prowlarr routes it through the solver. Cloudflare-free indexers (TPB, YTS, EZTV) need no tag.
+  `flaresolverr`. Then on each indexer that needs it (e.g. EZTV), add the same tag so
+  Prowlarr routes it through the solver. Cloudflare-free indexers (TPB, YTS) need no tag.
+- **VPN proxy** (for indexers the ISP blocks): Prowlarr → Settings → Indexers → **Proxies**
+  → `+` → **Http**, Host `gluetun`, Port `8888`, no username/password, Tag `vpn`. Then add
+  the `vpn` tag to **Nyaa.si** only. Never leave the proxy itself untagged, and leave
+  Settings → General → Proxy off, so other indexers and the *arr links stay direct.
+  - *Why:* on 2026-12-24, 9 of 11 requests to `nyaa.si` over the home line were reset during
+    the TLS handshake, while 5 of 5 through gluetun worked, and the same server IP answered
+    under another hostname. That points to an ISP block by hostname. Prowlarr reports it as
+    "Unable to connect to indexer" and disables the indexer, so Sonarr finds nothing.
+  - *Trade-off:* if gluetun is down, Nyaa searches fail; other indexers keep working.
+  - *Verified 2026-12-25:* 5 of 5 requests through the proxy returned 200, and a Prowlarr
+    search on Nyaa returned 75 results.
+  - **1337x cannot be fixed this way** (tested 2026-12-25, failing since 2026-12-04). All five
+    official mirrors fail on both routes, with FlareSolverr too. Home line: connection resets
+    or `error code: 1006` (Cloudflare: this IP is banned). VPN: `.st`, `x1337x.cc` and
+    `x1337x.eu` return 1006; `.to` and `x1337x.ws` give a challenge FlareSolverr can't solve.
+    Disabled, and replaced by **Knaben** (an aggregator that also covers Nyaa and The Pirate Bay;
+    direct, no tag).
 - **Indexers**: Prowlarr → Indexers → Add Indexer → pick sites (start with public torrent
-  ones: The Pirate Bay, YTS for movies, EZTV for TV; add 1337x once the proxy is set). Test → Save.
+  ones: The Pirate Bay, Knaben, YTS for movies, EZTV for TV, Nyaa.si for anime). Test → Save.
 - **Download client**: in Sonarr/Radarr → Settings → Download Clients → add **qBittorrent**,
   host `gluetun`, port `8080` (qBit lives in gluetun's netns — address it by the gluetun
   container name), your qBit login. Test → Save.
