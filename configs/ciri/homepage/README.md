@@ -153,11 +153,26 @@ by the `dash-web` container on `:3011`.
 - **Modes:** Graphite (dark) and Daylight (warm light), toggled by the
   button in the header. On phones the toggle floats bottom-right. The choice is
   stored per browser; on first visit the page follows the OS setting.
-- **Login:** basic auth in the container (`DASH_BASIC_AUTH`, bcrypt, **single-quoted**
-  in `.env`), so the bare port is gated too. It lasts for the browser session.
-  `/health` stays open for Kuma.
-- **`dash/sws.toml`:** caching is off (`no-cache`, so a deploy shows on the
-  next load) and a strict content security policy only allows same-origin
+- **Login:** a page at `/login`, served by `dash/server/server.py` (Python,
+  standard library only). It replaced static-web-server's basic auth in 2026-12,
+  because password managers can't fill that browser popup.
+  - The bare port is gated too, but **log in through the https name**: the
+    session cookie is `Secure`, so `http://…:3011` stays on the login page.
+  - A session lasts **14 days from the login** on each device and survives
+    restarts of the browser and the container. **Log out** clears this device
+    only; a new `DASH_LOGIN` line logs every device out.
+  - Ten wrong passwords in five minutes pause new logins for everyone until the
+    oldest one expires. Devices already logged in keep working. Attempts are in
+    `docker compose logs dash-web`.
+  - **Change the password:** `python3 dash/server/server.py hash <DASH_USER>`
+    prints the `.env` line; then `docker compose up -d dash-web`.
+  - Open without a session: `/health` (for Kuma), the login page, its CSS,
+    `theme.js` and the fonts. Keep anything private out of those files.
+  - **Tests:** `cd dash/server && python3 -m unittest discover -s tests`
+  - **Upgrade:** bump `FROM` in `dash/server/Dockerfile`, then
+    `docker compose build --pull dash-web && docker compose up -d dash-web`.
+- **Headers** (in `server.py`): caching is off (`no-cache`, so a deploy shows on
+  the next load) and a strict content security policy only allows same-origin
   scripts, styles and fonts, with no inline code. `theme.js` is a separate file
   for that reason.
 - **Release:** bump `?v=` in `index.html` when `app.js` or `app.css`

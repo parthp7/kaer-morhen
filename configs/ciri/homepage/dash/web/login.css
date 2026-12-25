@@ -1,0 +1,23 @@
+/* Login page (proposal 014 §6). Tokens, fonts and .card come from app.css.
+   Served without a session, like app.css: keep anything private out of both. */
+.login {
+  min-height: 100vh; min-height: 100dvh;
+  max-width: 392px; margin: 0 auto; padding: 24px 16px;
+  display: flex; flex-direction: column; justify-content: center; gap: 24px;
+}
+.login .brand { flex: none; }
+.login-form { padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 13px; font-weight: 500; }
+/* 16px: iOS zooms the page when a smaller field gets focus */
+.field input {
+  height: 44px; width: 100%; padding: 0 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg); color: var(--text); font: 16px var(--font);
+}
+.login-form button {
+  height: 44px; border: 0; border-radius: var(--radius-sm); cursor: pointer;
+  background: var(--accent); color: var(--bg); font: 600 14px var(--font);
+}
+.login-form button:hover { filter: brightness(1.08); }
+.login-error { margin: 0; color: var(--bad); }
