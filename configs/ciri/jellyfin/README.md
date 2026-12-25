@@ -380,6 +380,28 @@ stores its data in Jellyfin's own config dir.
 | Streamyfin (iPhone) | yes (2026-12-15) |
 | Samsung TV (jellyfin-tizen, 2026-07-20 build) | yes — button shows and skips (2026-12-16); no client rebuild needed |
 
+## Skipping anime filler — a no-filler playlist (added 2026-12-25)
+
+Jellyfin can't tell filler from canon, so Naruto Shippuden has a playlist,
+`Naruto Shippūden (No Filler)`: 143 of the 258 episodes in the library
+(243-500). **Watch from the playlist**; the series page and Next Up still
+include filler.
+
+- **Left out (115):** 257-260, 271, 279-281, 284-295, 303-320, 347-361,
+  376-377, 388-390, 394-413, 416-417, 422-423, 427-450, 464-468, 480-483.
+  Source: [AnimeFillerList](https://www.animefillerlist.com/shows/naruto-shippuden).
+  Mixed episodes stay in because they are part canon.
+- **How it was built:** a one-off script against the Jellyfin API, deliberately
+  not kept in this repo. It does not update itself: episodes added later must be
+  added to the playlist.
+- **If scripting it again:** log in as a user (`/Users/AuthenticateByName`), not
+  with an API key. `POST /Playlists/{id}` only accepts the owner or a user with
+  edit rights, and a key has no user. `Ids` in that call replaces the whole list.
+- **Private** to the user who created it.
+- **Why not a plugin:** [Kanon](https://github.com/DrLatBC/jellyfin-plugin-kanon)
+  does this and supports 12.4, but it was a month old with 0 stars and would run
+  as root in this container. Worth another look if more long anime arrive.
+
 ### Media bind: read-write → read-only (2026-07-23 → 2026-07-24)
 
 Briefly (2026-07-23) the `/media` bind was **read-write** so the OpenSubtitles plugin
