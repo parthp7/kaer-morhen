@@ -132,7 +132,7 @@ function storageCard() {
   const notes = [media.note && `media: ${media.note}`, pbs.note && `PBS: ${pbs.note}`].filter(Boolean).join(" · ");
   const shareText = m.state && m.state !== "ok" ? m.state : `${bytes(m.avail)} free`;
   return perfCard({
-    name: "Storage", sub: "media share · scratch · backups", st: { cls: worstCls, note: notes },
+    name: "Storage", href: "storage.html", sub: "media share · scratch · backups", st: { cls: worstCls, note: notes },
     uptimeText: m.state || "–",
     uptimeLevel: m.state === "ok" ? "good" : "bad",
     metrics: [
