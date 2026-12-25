@@ -281,8 +281,11 @@ function folderChanges(a, b, scope) {
     const was = a.dirs[key], is = b.dirs[key], diff = (is || 0) - (was || 0);
     if (Math.abs(diff) >= 10 * 2 ** 20) all.push({ key, p, was, is, diff });
   }
-  const explained = (x) => all.some((y) => y.key.startsWith(`${x.key}\t`) && y.diff * x.diff > 0 && Math.abs(y.diff) >= 0.9 * Math.abs(x.diff));
-  return all.filter((x) => !explained(x)).sort((x, y) => Math.abs(y.diff) - Math.abs(x.diff)).slice(0, 12);
+  // A folder that came or went as a whole speaks for everything inside it.
+  const whole = all.filter((x) => (x.was == null) !== (x.is == null));
+  const list = all.filter((x) => !whole.some((y) => x.key.startsWith(`${y.key}\t`) && (x.is == null) === (y.is == null) && (x.was == null) === (y.was == null)));
+  const explained = (x) => list.some((y) => y.key.startsWith(`${x.key}\t`) && y.diff * x.diff > 0 && Math.abs(y.diff) >= 0.9 * Math.abs(x.diff));
+  return list.filter((x) => !explained(x)).sort((x, y) => Math.abs(y.diff) - Math.abs(x.diff)).slice(0, 12);
 }
 
 function svg(tag, attrs, text) {

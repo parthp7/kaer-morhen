@@ -147,8 +147,8 @@ function storageCard() {
 
 function renderPerf() {
   $("perf").innerHTML = [
-    nodeCard("geralt", "Proxmox node · ciri, Kuma, Pi-hole 1"),
-    nodeCard("yennefer", "Proxmox node · PBS, Pi-hole 2, proxy, Beszel, Pulse"),
+    nodeCard("geralt", "Proxmox node · ciri, proxy, Kuma, Pi-hole 1"),
+    nodeCard("yennefer", "Proxmox node · PBS, Pi-hole 2, Beszel, Pulse"),
     ciriCard(),
     storageCard(),
   ].join("");

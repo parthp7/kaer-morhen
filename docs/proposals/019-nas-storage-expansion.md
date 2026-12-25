@@ -3,11 +3,10 @@
 **Status:** **DONE 2026-12-11** — phases 0–8 deployed and verified live
 (burn-in 12-06; keep-awake, pool `meteorite`, movies + photos → A, TV → B,
 manga + books → `steel`, monitoring/auto-repair, docs). Layout revised 12-09,
-TV/movies swapped 12-10. **Cleanup due ≈2026-12-25:** destroy read-only
-`steel/photos` (+ `@move-019` snapshots), remove `/mnt/backup/photos` on
-yennefer, delete the TV copy on A (keep the empty `tv/` dir), drop Sonarr's
-`/data` mount + guard, detach VM 150 `scsi4` (old manga zvol), delete
-`/data/books`. Still open: §14 Q2 (photo library import route).
+TV/movies swapped 12-10. **Cleanup, checked 2026-12-25:** done: `steel/photos`,
+`/mnt/backup/photos`, the TV copy on A (288 GiB; the empty `tv/` stays, it is
+Jellyfin's mountpoint) and VM 150 `scsi4`. **Left:** drop Sonarr's `/data` mount
++ guard, delete `/data/books` on ciri. Still open: §14 Q2 (photo library import route).
 **Hosts:** geralt (drive A, `steel`), yennefer (drive B), ciri (VM 150 — every
 consumer: Jellyfin, servarr, Immich, Suwayomi/Komga, Shelfmark/Kavita)
 

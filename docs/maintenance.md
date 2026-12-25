@@ -49,9 +49,9 @@ stage names a section below for the detail. Stop at the first failed gate.
 | # | Stage | Gate before moving on |
 |---|---|---|
 | 0 | **Baseline**: inventory, smoke, deep check, Tailscale primary, last night's backups | Failures understood and written down |
-| 1 | **yennefer LXCs**, standby before primary: 204, 205, 201, 203, 202, then 200 | Smoke green; Caddy plugin present |
+| 1 | **yennefer LXCs**, standby before primary: 204, 205, 201, 203, then 200 | Smoke green |
 | 2 | **yennefer node**: upgrade + reboot. **This drops the whole LAN** (see below) | `--strict`, smoke, deep check |
-| 3 | **geralt LXCs**: 103, then 101, then 104 | Smoke green |
+| 3 | **geralt LXCs**: 103, then 101, then 104, then 102 | Smoke green; Caddy plugin present |
 | 4 | **ciri apt**: this restarts every container. Confirm DKMS built the new kernel | `dkms status` lists the new kernel |
 | 5 | **geralt node**: `qm shutdown 150`, upgrade, reboot. ciri boots its new kernel here | `--strict` **inside the 68–124 s wedge window**, smoke, deep check |
 | 6 | **Docker tiers** 0, then 1, then 2 | Each stack verified before the next |
@@ -522,7 +522,7 @@ cannot name a version it never recorded.
 | 200 `pbs` | Proxmox Backup Server | **4.2.8** | 0 pending |
 | 101, 201 Pi-hole | Core / Web / FTL | **v6.5 / v6.6.1 / v6.8** | 0 pending |
 | 103, 203 Tailscale | Tailscale | **1.104.4** | 0 pending |
-| 202 `proxy` | Caddy | **2.11.7** | cloudflare plugin present; 2.11.4 build kept at `/root/caddy-2.11.4-cloudflare` |
+| 102 `proxy` | Caddy | **2.11.9** | cloudflare plugin present; replaced 202 on 2026-11-17 |
 | 104 `uptime-kuma` | Uptime-Kuma | **2.5.9** | was 2.4.0 |
 | 204 `beszel` | Beszel hub | **0.21.1** | was 0.18.7; data backup at `/root/beszel-pre-0.21.1.tar.gz` |
 | 205 `pulse` | Pulse | **v6.6.0** | auto-update off; config backup at `/root/pulse-pre-6.6.0.tar.gz`; upgrade = re-run `install.sh --version <tag>` |
