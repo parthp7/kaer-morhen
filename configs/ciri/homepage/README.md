@@ -113,6 +113,25 @@ the `dash-collector` service in this stack.
   `docker compose build --pull dash-collector && docker compose up -d dash-collector`,
   then run the check.
 
+## Storage page (proposal 021)
+
+`dash.kaermorhen.fyi/storage.html`: every disk, what fills it, and growth.
+
+- **Scan:** OliveTin's `storage-scan` action runs nightly at 04:30, and is also
+  the **Scan now** button. `collect-storage.sh` runs the `storage-scan` ops word
+  on all three hosts at once and writes `results/storage-scan-<host>.json`,
+  then `results/storage-status.json` last.
+- **Merge:** `dash/storage.py` in the collector rebuilds
+  `results/dash/storage.json` when the status file changes, and appends a row to
+  `results/dash/storage-history.json`. **The history is the only copy** (it is
+  inside ciri's nightly PBS backup). A damaged file stops the update with an
+  error; it is never overwritten.
+- **A host that fails** keeps its last figures. The page and the dashboard's
+  status pill name it, and its row is left out of the history.
+- **New disk or volume:** it shows up by itself. Add a friendly name or category
+  in `DISK_NAMES` / `VOLUMES` at the top of `dash/storage.py`.
+- Both files list library titles: git-ignored, behind the page's login.
+
 ## Custom dashboard page (proposal 014, phase 3)
 
 `dash/web/` is the page at **`dash.kaermorhen.fyi`** (the permanent name), served

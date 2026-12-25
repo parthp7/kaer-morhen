@@ -15,6 +15,7 @@ word=${1:-${SSH_ORIGINAL_COMMAND:-}}
 case "$word" in
   updates)   script="$LIB/updates-report.sh" ;;
   media-df)  script="$LIB/media-df.sh" ;;
+  storage-scan) script="$LIB/storage-scan.sh" ;;
   *) echo "refused: ${word:-<none>}" >&2; exit 126 ;;
 esac
 [[ -x $script ]] || { echo "refused: $word not available here" >&2; exit 126; }

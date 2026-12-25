@@ -38,3 +38,8 @@ configs/cloudflare/screentime-inbox/wrangler.toml
 configs/cloudflare/screentime-inbox/.dev.vars
 configs/cloudflare/screentime-inbox/.wrangler/
 configs/cloudflare/screentime-inbox/node_modules/
+
+# custom dashboard Storage page (proposal 021): prototype data built from a real
+# scan — it lists every library title. On ciri this path is a mount, not a file.
+configs/ciri/homepage/dash/web/data/*
+!configs/ciri/homepage/dash/web/data/.gitkeep
