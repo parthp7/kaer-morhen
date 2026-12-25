@@ -100,7 +100,7 @@ h1 { font: 600 20px/1.2 var(--head); letter-spacing: -0.01em; }
 .clock { color: var(--muted); font-size: 13px; }
 .search {
   display: flex; align-items: center; gap: 8px;
-  height: 44px; padding: 0 12px; min-width: 240px; flex: 0 1 300px;
+  height: 44px; padding: 0 12px; min-width: 180px; max-width: 300px; flex: 1 1 200px;
   border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface);
   color: var(--muted);
 }
@@ -113,6 +113,7 @@ h1 { font: 600 20px/1.2 var(--head); letter-spacing: -0.01em; }
 .nav-btn {
   height: 44px; padding: 0 16px; display: inline-flex; align-items: center;
   border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+  color: inherit; font: inherit; cursor: pointer;   /* Log out is a <button> */
 }
 .nav-btn:hover { border-color: var(--accent); }
 .theme-toggle {
@@ -225,7 +226,7 @@ a.row:hover { background: var(--raised); }
 @media (max-width: 639px) {
   .wrap { padding: 16px 16px 96px; gap: 22px; }
   .clock { order: 3; }
-  .search { flex: 1 1 100%; min-width: 0; order: 4; }
+  .search { flex: 1 1 100%; min-width: 0; max-width: none; order: 4; }
   .grid { gap: 12px; }
   .grid-health { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tile { min-height: 104px; padding: 14px; }

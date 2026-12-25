@@ -304,6 +304,8 @@ function render() {
 
 async function getJSON(path) {
   const r = await fetch(path, { cache: "no-store", credentials: "same-origin" });
+  // session over (14 days, or the password changed): back here after logging in
+  if (r.status === 401) location.replace("/login?next=" + encodeURIComponent(location.pathname));
   if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
   return r.json();
 }

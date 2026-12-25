@@ -207,6 +207,13 @@ certificate. The CA files are public, so they're safe in the stack folder
 
 ## 6. Access and secrets
 
+> **2026-12-25: basic auth replaced by a login page.** Password managers can't
+> fill the browser's basic-auth popup. `dash-web` is now a small Python server
+> (`dash/server/`) with a form at `/login` and a signed cookie that lasts 14 days;
+> static-web-server and `DASH_BASIC_AUTH` are gone, `DASH_LOGIN` is new. The
+> reasoning below for gating the container rather than Caddy still holds. Details:
+> [homepage README](../../configs/ciri/homepage/README.md).
+
 **The port problem from 008 §4 applies again.** Caddy runs in LXC 202 on
 yennefer, so the page must be published on ciri's LAN IP, and basic auth
 added at Caddy would leave `:3011` open. The login therefore has to be in the
