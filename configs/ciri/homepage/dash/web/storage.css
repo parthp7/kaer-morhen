@@ -8,11 +8,6 @@
 .cat-guest { --c: var(--c-guest); } .cat-sys { --c: var(--c-sys); } .cat-free { --c: var(--track); }
 
 button { font: inherit; color: inherit; }
-.back {
-  height: 44px; padding: 0 16px; display: inline-flex; align-items: center;
-  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
-}
-.back:hover { border-color: var(--accent); }
 
 .total { padding: 20px; gap: 14px; }
 .total-fig { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }

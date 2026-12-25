@@ -1,7 +1,7 @@
 # Proposal 021 — Storage page: every disk in one view, with a breakdown
 
-**Status:** BUILT 2026-12-25 (scan, merge, history, page), tested on real scans;
-**not deployed**, runbook in §8. · **Hosts:** geralt, yennefer, ciri ·
+**Status:** DEPLOYED 2026-12-25 and checked live. Open: first nightly run
+(04:30, 2026-12-26) and a live check of a failed host. · **Hosts:** geralt, yennefer, ciri ·
 **Stack:** `homepage` (extends the dashboard from [014](014-custom-lab-dashboard.md)) ·
 **Files:** `scripts/ops/storage-scan.{sh,py}`,
 `configs/ciri/homepage/olivetin/scripts/collect-storage.sh`,
@@ -135,8 +135,9 @@ made-up names.
 | Scanner, ops word, OliveTin action | built; scanner run on all 3 hosts without installing it: geralt 12 s, yennefer 22 s, 0 read errors; ciri 6 s, but without root |
 | Merge, findings, history | built; unit tests pass; sizes add up at every level |
 | Page | checked in headless Chrome, both themes and phone width; growth checked with 2 real scans and a synthetic 40-day history |
-| Deployment | **to do (user)**, §8 |
-| Live check | **to do:** disk totals match `zpool list` / `df`; with one host's scan failing, the page names it and keeps its figures |
+| Deployment | done 2026-12-25 (user), §8; the dashboard header has a **Storage** button |
+| Live totals | the 14:08 scan matches `zpool list` / `df` within 0.01 % on 3 pools, 2 root disks and yennefer's 3 data volumes |
+| Failed host, live | **open:** covered by unit tests only |
 
 ## 8. Runbook
 
