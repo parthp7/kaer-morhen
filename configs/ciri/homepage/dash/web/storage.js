@@ -1,5 +1,5 @@
 // kaer morhen storage page — proposal 021.
-// Reads data/storage.json: one tree, Lab → host → disk → volume → folder. Each
+// Reads data/storage-history.json (one row per scan) and data/storage.json: one tree, Lab → host → disk → volume → folder. Each
 // byte sits under the disk that stores it; NFS and virtiofs views are only a
 // `via` note, so nothing is counted twice. Names come from file systems, so
 // they are only ever written with textContent.
@@ -7,9 +7,10 @@
 
 const CATS = { lib: "Libraries", bak: "Backups", guest: "VMs and containers", sys: "System" };
 const STALE_MS = 36 * 3600 * 1000;           // nightly scan + half a day
+const POLL_MS = 60000, DAY = 86400000;
 const GAP = 2, HEAD = 24;
 const $ = (id) => document.getElementById(id);
-let data = null, path = [], tiles = [];
+let data = null, hist = { points: [] }, path = [], tiles = [];
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -195,8 +196,11 @@ function markTile(name, on) {
 }
 
 function showTip(x, y, node, whole) {
+  putTip(x, y, [el("b", null, bytes(node.s)), el("span", null, node.n), el("div", "muted", `${share(node.s, whole)} of this view`)]);
+}
+function putTip(x, y, content) {
   const t = $("tip");
-  t.replaceChildren(el("b", null, bytes(node.s)), el("span", null, node.n), el("div", "muted", `${share(node.s, whole)} of this view`));
+  t.replaceChildren(...content);
   t.hidden = false;
   const r = t.getBoundingClientRect();
   t.style.left = `${Math.max(8, Math.min(x + 14, innerWidth - r.width - 8))}px`;
@@ -257,6 +261,108 @@ function renderExplorer() {
   }));
 }
 
+// ---- growth -------------------------------------------------------------------
+
+const signed = (n) => (Math.abs(n) < 2 ** 20 ? "no change" : `${n > 0 ? "+" : "\u2212"}${bytes(Math.abs(n))}`);
+const day = (t, time) => new Date(t).toLocaleString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", ...(time ? { hour: "2-digit", minute: "2-digit" } : {}) });
+
+function disksByKey() {
+  return new Map(data.tree.c.flatMap((h) => h.c.map((d) => [d.key, { host: h.n, name: d.n }])));
+}
+
+// Folders that moved between two scans. A parent whose change is really one
+// child's change is dropped, so the list names the folder that matters.
+function folderChanges(a, b, scope) {
+  const both = (p) => [a, b].every((x) => x.hosts.includes(p[0]) && (!p.some((n) => n.includes("(VM ")) || x.hosts.includes("ciri")));
+  const all = [];
+  for (const key of new Set([...Object.keys(a.dirs || {}), ...Object.keys(b.dirs || {})])) {
+    const p = key.split("\t");
+    if (!both(p) || (scope && (p[0] !== scope.host || p[1] !== scope.name))) continue;
+    const was = a.dirs[key], is = b.dirs[key], diff = (is || 0) - (was || 0);
+    if (Math.abs(diff) >= 10 * 2 ** 20) all.push({ key, p, was, is, diff });
+  }
+  const explained = (x) => all.some((y) => y.key.startsWith(`${x.key}\t`) && y.diff * x.diff > 0 && Math.abs(y.diff) >= 0.9 * Math.abs(x.diff));
+  return all.filter((x) => !explained(x)).sort((x, y) => Math.abs(y.diff) - Math.abs(x.diff)).slice(0, 12);
+}
+
+function svg(tag, attrs, text) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function drawTrend(pts) {
+  const box = $("g-plot"), W = box.clientWidth, H = box.clientHeight, L = 76, R = 14, T = 10, B = 26;
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  // At least 2% of the value tall, so a few MiB never looks like a cliff.
+  const mid = (Math.max(...ys) + Math.min(...ys)) / 2, span = Math.max(Math.max(...ys) - Math.min(...ys), mid * 0.02, 2 ** 20);
+  // Round steps in the unit the labels use, so ticks read 1.21, 1.22, not 1.211, 1.221.
+  const big = 1024 ** Math.floor(Math.log(mid + span / 2) / Math.log(1024)), raw = span / big / 3, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = big * mag * [1, 2, 5, 10].find((m) => m * mag >= raw);
+  const lo = Math.max(0, Math.floor((mid - span / 2) / step) * step), hi = Math.max(lo + step, Math.ceil((mid + span / 2) / step) * step);
+  const X = (x) => L + ((x - xs[0]) / (xs[xs.length - 1] - xs[0])) * (W - L - R), Y = (y) => T + (1 - (y - lo) / (hi - lo)) * (H - T - B);
+  const places = Math.min(4, Math.max(0, Math.ceil(-Math.log10(step / big) - 1e-9)));
+  const name = ["B", "KiB", "MiB", "GiB", "TiB"][Math.round(Math.log(big) / Math.log(1024))];
+  const s = svg("svg", { role: "img", "aria-label": `Used space from ${bytes(ys[0])} to ${bytes(ys[ys.length - 1])}` });
+  for (let v = lo; v <= hi + step / 2; v += step) {
+    s.append(svg("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), class: "g-grid" }), svg("text", { x: L - 8, y: Y(v) + 4, "text-anchor": "end" }, `${(v / big).toFixed(places)} ${name}`));
+  }
+  const sameDay = xs[xs.length - 1] - xs[0] < 2 * DAY;
+  s.append(svg("text", { x: L, y: H - 6 }, day(xs[0], sameDay)), svg("text", { x: W - R, y: H - 6, "text-anchor": "end" }, day(xs[xs.length - 1], sameDay)));
+  s.append(svg("path", { d: pts.map((p, i) => `${i ? "L" : "M"}${X(p.x)},${Y(p.y)}`).join(""), class: "g-line" }));
+  const cross = svg("line", { y1: T, y2: H - B, class: "g-cross", visibility: "hidden" }), dot = svg("circle", { r: 5, class: "g-dot" });
+  const place = (p) => { dot.setAttribute("cx", X(p.x)); dot.setAttribute("cy", Y(p.y)); };
+  place(pts[pts.length - 1]);
+  s.append(cross, dot);
+  s.addEventListener("pointermove", (e) => {
+    const at = e.clientX - box.getBoundingClientRect().left;
+    const p = pts.reduce((a, b) => (Math.abs(X(b.x) - at) < Math.abs(X(a.x) - at) ? b : a));
+    place(p);
+    for (const k of ["x1", "x2"]) cross.setAttribute(k, X(p.x));
+    cross.setAttribute("visibility", "visible");
+    putTip(e.clientX, e.clientY, [el("b", null, bytes(p.y)), el("span", "muted", day(p.x, true))]);
+  });
+  s.addEventListener("pointerleave", () => { place(pts[pts.length - 1]); cross.setAttribute("visibility", "hidden"); hideTip(); });
+  box.replaceChildren(s);
+}
+
+function renderGrowth() {
+  const names = disksByKey(), pick = $("g-disk"), chosen = pick.value;
+  pick.replaceChildren(...[["", "All disks"], ...[...names].map(([k, d]) => [k, `${d.name} (${d.host})`])].map(([v, t]) => { const o = el("option", null, t); o.value = v; return o; }));
+  pick.value = names.has(chosen) ? chosen : "";
+  const key = pick.value, days = Number($("g-period").value);
+  const value = (p) => (key ? (p.disks || {})[key] : p.total);
+  const pts = (hist.points || []).filter((p) => value(p) != null).map((p) => ({ x: Date.parse(p.t), y: value(p), p }));
+  const note = (text) => { const tr = el("tr"), td = el("td", "none", text); td.colSpan = 3; tr.append(td); $("g-rows").replaceChildren(tr); };
+  if (pts.length < 2) {
+    $("g-head").textContent = pts.length ? `First scan: ${day(pts[0].x, true)}.` : "No scans recorded yet.";
+    $("g-plot").replaceChildren(el("div", "empty", "Growth shows up after the second scan."));
+    note("Nothing to compare yet.");
+    return;
+  }
+  const last = pts[pts.length - 1], wanted = last.x - days * DAY;
+  let from = pts.length - 2;
+  if (days) { from = 0; while (from + 1 < pts.length - 1 && pts[from + 1].x <= wanted) from++; }
+  const first = pts[from], short = days && first.x > wanted + DAY / 2;
+  $("g-head").textContent = `${signed(last.y - first.y)} since ${day(first.x, true)}${short ? " (the oldest scan so far)" : ""}`;
+  drawTrend(pts.slice(from));
+  if (!first.p.dirs || !last.p.dirs) return note("Folder figures are kept for 100 days.");
+  const rows = folderChanges(first.p, last.p, key ? names.get(key) : null);
+  if (!rows.length) return note("No folder of 1 GiB or more changed by 10 MiB.");
+  $("g-rows").replaceChildren(...rows.map((r) => {
+    const tr = el("tr"), td = el("td"), name = el("div", "name"), b = button("", () => go(r.p, true));
+    b.textContent = r.p[r.p.length - 1];
+    name.append(b);
+    td.append(name, el("div", "muted small", r.p.slice(0, -1).join(" / ")));
+    // Below 1 GiB a folder isn't tracked, so the missing side is a limit, not a zero.
+    if (r.was == null) td.append(el("div", "muted small", "New, or was under 1 GiB"));
+    if (r.is == null) td.append(el("div", "muted small", "Removed, or now under 1 GiB"));
+    tr.append(td, el("td", "num", r.is == null ? "< 1 GiB" : bytes(r.is)), el("td", "num", `${r.was == null || r.is == null ? "≈ " : ""}${signed(r.diff)}`));
+    return tr;
+  }));
+}
+
 // ---- data and chrome ----------------------------------------------------------
 
 function renderStatus() {
@@ -264,12 +370,11 @@ function renderStatus() {
   const failed = Object.entries(data.hosts || {}).filter(([, h]) => !h.ok).map(([n]) => n);
   const when = new Date(data.generated).toLocaleString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const msg = [];
-  if (data.sample) msg.push("Prototype: a one-time scan, not live data.");
   if (failed.length) msg.push(`The last scan failed on ${failed.join(", ")}. Showing its previous figures.`);
-  if (!data.sample && age > STALE_MS) msg.push(`These figures are from ${when}. The nightly scan has not run since.`);
+  if (age > STALE_MS) msg.push(`These figures are from ${when}. The nightly scan has not run since.`);
   $("banner").hidden = !msg.length;
   $("banner").textContent = msg.join(" ");
-  $("summary").className = `pill ${failed.length || (!data.sample && age > STALE_MS) ? "lvl-warn" : "lvl-good"}`;
+  $("summary").className = `pill ${failed.length || (age > STALE_MS) ? "lvl-warn" : "lvl-good"}`;
   $("summary").lastElementChild.textContent = `scanned ${when}`;
 }
 
@@ -284,25 +389,45 @@ function initTheme() {
   });
 }
 
-async function init() {
-  initTheme();
+async function getJSON(url) {
+  const r = await fetch(url, { cache: "no-store", credentials: "same-origin" });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+// Redraws only when a new scan has landed, so the view never jumps while reading.
+async function load() {
+  let next;
   try {
-    const r = await fetch("data/storage.json", { cache: "no-store", credentials: "same-origin" });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    data = await r.json();
-    if (data.schema !== 1) throw new Error(`unknown schema ${data.schema}`);
+    next = await getJSON("data/storage.json");
+    if (next.schema !== 1) throw new Error(`unknown schema ${next.schema}`);
   } catch (e) {
     $("banner").hidden = false;
-    $("banner").textContent = `Can't load the storage scan (${e.message}).`;
-    $("summary").lastElementChild.textContent = "no data";
+    $("banner").textContent = `Can't load the storage scan (${e.message}).${data ? " Showing what was last loaded." : ""}`;
+    if (!data) $("summary").lastElementChild.textContent = "no data";
     return;
   }
-  renderStatus(); renderTotal(); renderFindings(); renderDisks();
+  const fresh = !data || data.generated !== next.generated;
+  if (fresh) {
+    data = next;
+    try { hist = await getJSON("data/storage-history.json"); } catch (e) { hist = { points: [] }; }
+  }
+  renderStatus();
+  if (!fresh) return;
+  renderTotal(); renderFindings(); renderDisks(); renderGrowth();
   readHash(); renderExplorer();
-  window.addEventListener("hashchange", () => { readHash(); renderExplorer(); });
-  $("show-free").addEventListener("change", renderExplorer);
+}
+
+async function init() {
+  initTheme();
+  await load();
+  window.addEventListener("hashchange", () => { if (data) { readHash(); renderExplorer(); } });
+  $("show-free").addEventListener("change", () => { if (data) renderExplorer(); });
+  for (const id of ["g-period", "g-disk"]) $(id).addEventListener("change", () => { if (data) renderGrowth(); });
   let w = innerWidth;
-  window.addEventListener("resize", () => { if (innerWidth !== w) { w = innerWidth; renderExplorer(); } });
+  window.addEventListener("resize", () => { if (data && innerWidth !== w) { w = innerWidth; renderGrowth(); renderExplorer(); } });
+  setInterval(() => { if (!document.hidden) load(); }, POLL_MS);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 }
 
 init();

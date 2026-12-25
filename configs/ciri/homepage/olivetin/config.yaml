@@ -52,6 +52,17 @@ actions:
       - "30 7 * * *"
     acls: [admins, cron]
 
+  # Storage page (proposal 021): this one action is both the nightly scan and
+  # the "Scan now" button. Before restic-photos (05:00), so they don't overlap.
+  - id: storage-scan
+    title: Scan storage now (all hosts)
+    icon: "&#x1F5C4;"
+    shell: /scripts/collect-storage.sh geralt yennefer ciri
+    timeout: 660
+    execOnCron:
+      - "30 4 * * *"
+    acls: [admins, cron]
+
   - id: show-updates
     title: Show last updates report
     icon: "&#x1F4CB;"

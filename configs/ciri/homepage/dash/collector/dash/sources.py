@@ -22,6 +22,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from . import http
 from .config import Config, PveNode
+from .storage import collect_storage
 from .util import SchemaError, iso, iso_from_ts, level, now, parse_iso, pct, req, worst
 
 # ---------------------------------------------------------------------------
@@ -373,5 +374,7 @@ def registry(cfg: Config) -> List[Source]:
         # updates.json is written once a day (07:30) or on demand: stale after 26 h.
         Source("updates", "health", 300, collect_file("updates", norm_updates), stale_after=26 * 3600),
         Source("docker", "health", 30, collect_docker),
+        # Scanned nightly (04:30) or on demand; checked often so "Scan now" shows quickly.
+        Source("storage", "health", 10, collect_storage, stale_after=26 * 3600),
     ]
     return perf + health

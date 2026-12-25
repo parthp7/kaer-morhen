@@ -101,14 +101,14 @@ services:
       - homepage_net
 
   # ---- Custom dashboard collector (proposal 014) ---------------------------
-  # Calls every API server-side and writes results/dash/{perf,health}.json.
+  # Calls every API server-side and writes results/dash/{perf,health,storage,storage-history}.json.
   # No ports. Same read-only keys as Homepage above (no new tokens). Reads
   # OliveTin's results/*.json unchanged. `build:` like olivetin — bump the FROM
   # in dash/collector/Dockerfile and `docker compose build --pull` on upgrade.
   dash-collector:
     build:
       context: ./dash/collector
-    image: kaermorhen/dash-collector:0.1.1     # local tag of the build; base pinned in the Dockerfile
+    image: kaermorhen/dash-collector:0.1.2     # local tag of the build; base pinned in the Dockerfile
     container_name: dash-collector
     restart: unless-stopped
     depends_on:
