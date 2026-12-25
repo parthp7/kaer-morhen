@@ -54,6 +54,8 @@
 }
 
 * { box-sizing: border-box; }
+/* `hidden` must win over every display rule below (section, .row, .group …) */
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
@@ -216,7 +218,6 @@ a.row:hover { background: var(--raised); }
 .row-metric { flex: none; font: 12px var(--mono); color: var(--muted); }
 .row-metric.lvl-warn { color: var(--warn); }
 .row-metric.lvl-bad { color: var(--bad); }
-.row[hidden], .group[hidden] { display: none; }
 
 .foot { text-align: center; }
 

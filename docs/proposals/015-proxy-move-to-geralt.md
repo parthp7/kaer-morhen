@@ -4,7 +4,8 @@
   all 33 records on both Pi-holes point at `.102`. The Kuma monitors are moved.
   LXC 202 is stopped with `onboot 0`. Every name was verified working with 202
   off. The qBit and Jellyfin trust lists now hold `.102` only (verified
-  same day). **Remaining:** `pct destroy 202 --purge` after about a week, and move `proxy` in Homepage's
+  same day). LXC 202 was destroyed 2026-12-25 (its PBS
+  backups remain). **Remaining:** move `proxy` in Homepage's
   node descriptions (live `services.yaml` on ciri) from yennefer to geralt.
   The commands below are the corrected versions; the problems they fix are
   under [As-built notes](#as-built-notes).

@@ -1,13 +1,14 @@
 # Proposal 016 — Maintainerr: library cleanup that actually frees space
 
-**Status:** DEPLOYED 2026-11-18, phases 0–5 done. Rules in review mode (Do
-nothing) · **Host:** ciri (VM 150) · **Stack:** `servarr` (jellyfin untouched)
+**Status:** DEPLOYED 2026-11-18, phases 0–5 done. **Both rules delete
+automatically** 30 days after an item enters its collection (intended, user
+2026-12-25) · **Host:** ciri (VM 150) · **Stack:** `servarr` (jellyfin untouched)
 
 **Open items:**
-- [ ] Review the "Leaving Soon" collections, then switch both actions to delete
-  (phase 3 steps 2–4).
-- [ ] Confirm in Sonarr that South Park S1/S2 episode files are tracked
-  before the first season delete.
+- [x] Both actions are delete (`arrAction: 0`, checked 2026-12-25). First run
+  2026-12-18 00:00: *The Boy and the Beast*, *The Invite*, South Park S1 + S2.
+- [x] South Park S1/S2 were tracked: Sonarr removed all 31 files and
+  unmonitored both seasons.
 - [x] Caddy mirror: the `@maintainerr` block was added to
   `configs/geralt/proxy/Caddyfile` on 2026-11-28, after `caddy-move` merged.
   The masked live file diffs clean against it. `docs/network.md` no longer

@@ -40,7 +40,7 @@ down otherwise). Full plan, failure matrix and runbooks:
 | Dataset | recordsize | Purpose |
 |---|---|---|
 | ~~`steel/media`~~ | — | **Destroyed 2026-07-23** — the Jellyfin library moved to the external USB HDD (below); dataset removed once the disk was proven. |
-| ~~`steel/photos`~~ | 1M | Moved to `meteorite/photos` 2026-12-11 (019); kept **read-only** as rollback until ≈12-25 |
+| ~~`steel/photos`~~ | 1M | Moved to `meteorite/photos` 2026-12-11 (019); **destroyed by 2026-12-25** |
 | `steel/manga` | 1M | Suwayomi/Komga library, NFS `fsid=103` (019 phase 7) |
 | `steel/books` | 128K | Shelfmark/Kavita EPUBs, NFS `fsid=104` (019 phase 7) |
 | `steel/dump` | 128K (default) | `steel-dump` dir storage: vzdump, ISOs, templates |
@@ -64,7 +64,7 @@ deliberately excluded from backup:
 | scsi1 | 64 G | `/data` — Docker data-root + every stack's app data | yes |
 | scsi2 | 64 G | `/mnt/ai-models` — Ollama model weights | **no — `backup=0`** |
 | scsi3 | 150 G | `/mnt/torrents` — in-flight torrent scratch (`incomplete/`) | **no — `backup=0`** |
-| scsi4 | 100 G | ~~`/mnt/manga`~~ — retired 2026-12-11 (manga → `steel/manga`); detach ≈12-25 | **no — `backup=0`** |
+| scsi4 | 100 G | ~~`/mnt/manga`~~ — retired 2026-12-11 (manga → `steel/manga`), **detached and destroyed 2026-12-25** | **no — `backup=0`** |
 
 scsi2 was added 2026-07-31 for the AI stack ([proposal 002](proposals/002-local-ai-stack.md)).
 The `backup=0` flag is the point of it: ~29 GB of GGUF weights are
