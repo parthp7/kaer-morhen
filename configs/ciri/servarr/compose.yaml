@@ -256,12 +256,9 @@ services:
       - ./sonarr:/config
       # TV lives on drive B since proposal 019: root folder /data-b/library/tv,
       # downloads /data-b/downloads — identical path to qBittorrent → hardlink.
+      # No /data (drive A) here since 2026-12-26: Sonarr has nothing on it.
       - /mnt/media-b:/data-b
       - *media_b_guard
-      # /data (drive A) kept until the TV switch is verified and any old TV
-      # torrents on A have aged out; then remove it and its guard.
-      - /mnt/media:/data
-      - *media_guard
     ports:
       - "8989:8989"
     networks:

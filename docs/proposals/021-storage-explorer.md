@@ -1,7 +1,7 @@
 # Proposal 021 — Storage page: every disk in one view, with a breakdown
 
-**Status:** DEPLOYED 2026-12-25 and checked live. Open: first nightly run
-(04:30, 2026-12-26) and a live check of a failed host. · **Hosts:** geralt, yennefer, ciri ·
+**Status:** DEPLOYED 2026-12-25 and checked live. First nightly run OK
+(04:30, 2026-12-26). Open: a live check of a failed host. · **Hosts:** geralt, yennefer, ciri ·
 **Stack:** `homepage` (extends the dashboard from [014](014-custom-lab-dashboard.md)) ·
 **Files:** `scripts/ops/storage-scan.{sh,py}`,
 `configs/ciri/homepage/olivetin/scripts/collect-storage.sh`,

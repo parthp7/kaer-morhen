@@ -15,7 +15,7 @@
     - geralt:
         icon: proxmox.png
         href: https://geralt.kaermorhen.fyi
-        description: PVE node · ciri, pihole-1, tailscale-2, kuma
+        description: PVE node · ciri, proxy, pihole-1, tailscale-2, kuma
         widget:
           type: proxmox
           url: https://{{HOMEPAGE_VAR_LAN_PREFIX}}.21:8006
@@ -34,7 +34,7 @@
     - yennefer:
         icon: proxmox.png
         href: https://yennefer.kaermorhen.fyi
-        description: PVE node · pbs, pihole-2, proxy, tailscale-1, beszel, pulse
+        description: PVE node · pbs, pihole-2, tailscale-1, beszel, pulse
         widget:
           type: proxmox
           url: https://{{HOMEPAGE_VAR_LAN_PREFIX}}.22:8006

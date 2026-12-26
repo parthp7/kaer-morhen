@@ -2,11 +2,10 @@
 
 - **Status**: **Executed 2026-11-17.** LXC 102 is serving all 32 routes, and
   all 33 records on both Pi-holes point at `.102`. The Kuma monitors are moved.
-  LXC 202 is stopped with `onboot 0`. Every name was verified working with 202
-  off. The qBit and Jellyfin trust lists now hold `.102` only (verified
+  Every name was verified working with 202 off. The qBit and Jellyfin trust lists now hold `.102` only (verified
   same day). LXC 202 was destroyed 2026-12-25 (its PBS
-  backups remain). **Remaining:** move `proxy` in Homepage's
-  node descriptions (live `services.yaml` on ciri) from yennefer to geralt.
+  backups remain). Homepage's node descriptions
+  were corrected 2026-12-26.
   The commands below are the corrected versions; the problems they fix are
   under [As-built notes](#as-built-notes).
 - **Scope**: new LXC **102** `proxy` on geralt; retire LXC 202 on yennefer.
