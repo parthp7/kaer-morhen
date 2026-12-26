@@ -5,7 +5,7 @@
 > `/mnt/books`, files under `library/`; Kavita binds `/mnt/books/library`
 > read-only with the missing-mount guard. It left ciri's `/data`, so PBS no
 > longer covers it — the restic job on geralt backs it up (tag `books`) to
-> drive B. `/data/books` below is history (deleted ≈12-25).
+> drive B. `/data/books` below is history (deleted 2026-12-26).
 
 Two services on **ciri** (VM 150), live at `ciri:/data/stacks/books/`:
 

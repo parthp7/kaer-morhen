@@ -8,7 +8,7 @@
 > drive B (`/mnt/media-b` from yennefer). qBit's default torrent management mode
 > is **Automatic** so category paths apply. qBit/Sonarr/Bazarr bind `/data-b` with
 > the `x-media-b-guard`. Hardlinks verified on B 2026-12-11. Seerr's Sonarr
-> default root is `/data-b/library/tv`. Sonarr keeps `/data` until cleanup ≈12-25.
+> default root is `/data-b/library/tv`. Sonarr lost its `/data` bind 2026-12-26.
 
 Automated acquisition pipeline on **ciri (VM 150)** that feeds **Jellyfin** (movies, TV).
 Torrents only, routed through a **Proton VPN** kill-switch (gluetun). Live path:
@@ -325,7 +325,7 @@ equivalents:
 | Service | Guard | Why this shape |
 |---|---|---|
 | qbittorrent | `create_host_path: false` on the `/mnt/media/downloads` bind | it binds a **subpath**, so the guard works directly |
-| sonarr / radarr / bazarr | read-only `/mnt/media/library` → **`/media-guard`**, `create_host_path: false` (the `x-media-guard` anchor) | they bind the **parent** `/mnt/media`, which exists in the VM even with no disk (ciri's own fstab uses `nofail`), so a guard on `/data` would never fire |
+| radarr / bazarr (sonarr: `/mnt/media-b/library` → `/media-b-guard`) | read-only `/mnt/media/library` → **`/media-guard`**, `create_host_path: false` (the `x-media-guard` anchor) | they bind the **parent** `/mnt/media`, which exists in the VM even with no disk (ciri's own fstab uses `nofail`), so a guard on `/data` would never fire |
 
 `/media-guard` is deliberately mounted **outside `/data`** and read-only. It is a
 start-time assertion and nothing reads it — putting a second mount inside the
@@ -558,7 +558,7 @@ must lose all connectivity, proving no fall-back to the home line:
 ### 9. Verify a real hardlink import
 Grab one small item in Sonarr/Radarr. After it imports:
 ```bash
-ssh lab-ciri 'docker exec sonarr sh -c "find /data/downloads/complete -type f | head -1 | xargs ls -li; echo ---; find /data/library/tv -type f | head -1 | xargs ls -li"'
+ssh lab-ciri 'docker exec sonarr sh -c "find /data-b/downloads/complete -type f | head -1 | xargs ls -li; echo ---; find /data-b/library/tv -type f | head -1 | xargs ls -li"'
 ```
 The download and the library copy should show the **same inode** and **link count ≥ 2** →
 hardlink confirmed (not a copy). Then Jellyfin → the library → **Scan Library Files**.
